@@ -36,7 +36,7 @@ Sources: `phase5/HYBRID_GATE.md` @ `8989cd4`
 | Temporal split — Secondary Gate bar | 0.6571 | `phase5/V22_SANITY.md` |
 | Temporal split — verdict | FAIL (derived in generator: 0.1221 < 0.6571) | `phase5/V22_SANITY.md` (derived) |
 
-## Table 3 — Task D per-seed paired deltas (CANDIDATE = RANK_AVG(RIDGE,LP_clean))
+## Table 3 — Task D per-seed paired deltas (CANDIDATE = RANK_AVG(HR, LP_clean))
 
 | Seed | CANDIDATE − LP_clean | CANDIDATE − HR | CANDIDATE − RANK_AVG(RIDGE,LP_clean) | PERM_ALL (AUC) |
 |---|---|---|---|---|
@@ -110,3 +110,83 @@ Sources: `phase5/CONFIRM_POSTHOC.md` @ `f788355`
 | model_score UNRESOLVED | 25 records / 24 distinct packages | `PROOF_POSTHOC.md` |
 
 Sources: `proof/out/verify_report.json` @ `80a819a`; `proof/out/npm_audit_comparison.json` @ `80a819a`; `proof/out/offline_online.json` @ `80a819a`; `PROOF_POSTHOC2.md` @ `7a4a28d`; `PROOF_POSTHOC.md` @ `1ce4487`
+
+## Table 6 — Milestone 2: In-repo triage, remediation leverage & multi-lockfile proof
+
+Part A — Remediation leverage (K = 10, 20, 50):
+
+| Scope | K | Strategy | Pairs eliminated | Vuln pkgs covered | High-exploit CVEs covered |
+|---|---|---|---|---|---|
+| Production direct (541) | 10 | flat_cvss | 2.84% (74) | 8.36% (52) | 20.00% (5) |
+| Production direct (541) | 20 | flat_cvss | 4.45% (116) | 13.34% (83) | 32.00% (8) |
+| Production direct (541) | 50 | flat_cvss | 14.56% (380) | 33.76% (210) | 56.00% (14) |
+| Production direct (541) | 10 | out_degree | 16.40% (428) | 40.51% (252) | 32.00% (8) |
+| Production direct (541) | 20 | out_degree | 20.74% (541) | 46.95% (292) | 44.00% (11) |
+| Production direct (541) | 50 | out_degree | 49.87% (1301) | 67.52% (420) | 56.00% (14) |
+| Production direct (541) | 10 | vulnchain_vpss | 33.38% (871) | 50.00% (311) | 32.00% (8) |
+| Production direct (541) | 20 | vulnchain_vpss | 48.29% (1260) | 56.91% (354) | 56.00% (14) |
+| Production direct (541) | 50 | vulnchain_vpss | 69.91% (1824) | 68.01% (423) | 68.00% (17) |
+| Production direct (541) | 10 | vulnchain_blast_greedy | 35.30% (921) | 49.04% (305) | 28.00% (7) |
+| Production direct (541) | 20 | vulnchain_blast_greedy | 52.32% (1365) | 57.07% (355) | 48.00% (12) |
+| Production direct (541) | 50 | vulnchain_blast_greedy | 73.97% (1930) | 68.97% (429) | 56.00% (14) |
+| Production direct (541) | 10 | vulnchain_blast_greedy_cve | 21.04% (549) | 49.84% (310) | 52.00% (13) |
+| Production direct (541) | 20 | vulnchain_blast_greedy_cve | 23.73% (619) | 55.47% (345) | 56.00% (14) |
+| Production direct (541) | 50 | vulnchain_blast_greedy_cve | 39.59% (1033) | 69.61% (433) | 92.00% (23) |
+| All direct (1,211) | 10 | flat_cvss | 0.86% (74) | 5.93% (52) | 19.23% (5) |
+| All direct (1,211) | 20 | flat_cvss | 1.34% (115) | 9.35% (82) | 30.77% (8) |
+| All direct (1,211) | 50 | flat_cvss | 4.72% (406) | 25.77% (226) | 57.69% (15) |
+| All direct (1,211) | 10 | out_degree | 4.12% (354) | 24.74% (217) | 26.92% (7) |
+| All direct (1,211) | 20 | out_degree | 9.02% (775) | 34.89% (306) | 30.77% (8) |
+| All direct (1,211) | 50 | out_degree | 15.38% (1322) | 47.21% (414) | 30.77% (8) |
+| All direct (1,211) | 10 | vulnchain_vpss | 10.13% (871) | 35.46% (311) | 30.77% (8) |
+| All direct (1,211) | 20 | vulnchain_vpss | 18.60% (1599) | 47.32% (415) | 53.85% (14) |
+| All direct (1,211) | 50 | vulnchain_vpss | 36.84% (3166) | 57.92% (508) | 61.54% (16) |
+| All direct (1,211) | 10 | vulnchain_blast_greedy | 14.39% (1237) | 39.45% (346) | 26.92% (7) |
+| All direct (1,211) | 20 | vulnchain_blast_greedy | 24.34% (2092) | 47.55% (417) | 30.77% (8) |
+| All direct (1,211) | 50 | vulnchain_blast_greedy | 45.01% (3869) | 54.50% (478) | 30.77% (8) |
+| All direct (1,211) | 10 | vulnchain_blast_greedy_cve | 7.63% (656) | 39.45% (346) | 53.85% (14) |
+| All direct (1,211) | 20 | vulnchain_blast_greedy_cve | 12.18% (1047) | 49.26% (432) | 61.54% (16) |
+| All direct (1,211) | 50 | vulnchain_blast_greedy_cve | 19.44% (1671) | 61.35% (538) | 84.62% (22) |
+
+Part A — Observed full-sample deltas vs 1,000-iter bootstrap (all direct deps, resampled with replacement + deduplicated):
+
+| Strategy | K | Metric | Observed full-sample Δ vs flat_cvss (pp) | Bootstrap mean Δ (pp) | Bootstrap 95% CI |
+|---|---|---|---|---|---|
+| vulnchain_vpss | 10 | pairs_eliminated_pct | +9.2728 | +15.0243 | [11.4420, 18.1144] |
+| vulnchain_vpss | 10 | vulnerable_packages_covered_pct | +29.5325 | +38.4696 | [31.2498, 44.2497] |
+| vulnchain_vpss | 20 | pairs_eliminated_pct | +17.2658 | +24.5784 | [20.3148, 28.8005] |
+| vulnchain_vpss | 20 | vulnerable_packages_covered_pct | +37.9703 | +39.0179 | [30.7364, 46.3924] |
+| vulnchain_blast_greedy | 10 | pairs_eliminated_pct | +13.5311 | +19.2574 | [16.5618, 21.7774] |
+| vulnchain_blast_greedy | 10 | vulnerable_packages_covered_pct | +33.5234 | +39.7310 | [33.7604, 44.6780] |
+| vulnchain_blast_greedy | 20 | pairs_eliminated_pct | +23.0017 | +30.9916 | [27.4677, 34.2880] |
+| vulnchain_blast_greedy | 20 | vulnerable_packages_covered_pct | +38.1984 | +39.3537 | [31.2672, 46.6324] |
+
+Part B — Alert-fatigue triage (`CVSS >= 7.0`) and non-circular KEV capture (`n_kev_pkgs = 3` across `2` of `871` CVEs; `67` EPSS-imputed):
+
+| Alert-fatigue bucket | Count | Share / Rate |
+|---|---|---|
+| Flagged High/Critical (CVSS >= 7.0) | 680 | 100.00% |
+| Dev-only | 291 | 42.79% |
+| Low-exploitability (EPSS < 0.05, no KEV) | 535 | 78.68% |
+| Production AND high-exploitability | 50 | 7.35% |
+| Alert-volume reduction | — | 92.65% |
+| KEV in High/Critical / retained by filter | 1 / 0 | 0.00% |
+
+| Ranker (in_kev excluded from inputs) | ROC-AUC | PR-AUC | Recall@10 | Recall@25 | Recall@50 | Recall@100 |
+|---|---|---|---|---|---|---|
+| flat_cvss | 0.4778 | 0.0048 | 0.0000 | 0.0000 | 0.0000 | 0.0000 |
+| pure_epss | 0.9973 | 0.5556 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+| vpss_closure | 0.8939 | 0.0319 | 0.0000 | 0.3333 | 0.3333 | 0.3333 |
+| epss_exposure_closure | 0.9873 | 0.5812 | 0.6667 | 0.6667 | 1.0000 | 1.0000 |
+
+Part C — Multi-lockfile proof verification (`4` of `5` lockfiles verified with `paths_fail == 0` and >0 paths):
+
+| Lockfile | Paths (pass/total) | Fail | Pkgs (VC crit+high) | npm audit | In-process sum ms (inf) | Subprocess cold / median ms |
+|---|---|---|---|---|---|---|
+| demo/sample-lock.json | 34 / 34 | 0 | 167 (30) | 29 | 411.01 (inf 74.64) | 7331.1 / 7250.9 |
+| TrainModel/sample_test_lock.json | 2 / 2 | 0 | 4 (2) | 3 | 430.38 (inf 79.99) | 7799.6 / 7248.4 |
+| TrainModel/target_package_lock.json | 13 / 13 | 0 | 17 (10) | 16 | 343.94 (inf 71.21) | 6028.1 / 6158.7 |
+| TrainModel/user_package_lock.json | 9 / 9 | 0 | 132 (5) | 12 | 338.87 (inf 65.84) | 5939.9 / 6127.0 |
+| webapp/frontend/package-lock.json | 0 / 0 | 0 | 110 (0) | 3 | 328.15 (inf 64.53) | 5874.9 / 5935.8 |
+
+Sources: `phase5/benchmark_triage_results.json` @ `ffb90b0`; `phase5/BENCHMARK_TRIAGE_REPORT.md` @ `ffb90b0`

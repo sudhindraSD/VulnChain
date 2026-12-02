@@ -63,6 +63,14 @@ scratch/
 temp/
 tmp/
 *.log
+*.tmp
+*.bak
+part*.xml
+repomix-output*.xml
+resp_body*.json
+webapp/resp_body*.json
+.mlai/
+.workbuddy-ai/
 phase5/preflight_staging/
 webapp/server.log
 webapp/frontend/.vite/

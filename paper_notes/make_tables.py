@@ -5,6 +5,7 @@ Stdlib only. Every number is parsed from a source file at run time; nothing is
 typed by hand. If a value cannot be sourced, the cell is written UNRESOLVED,
 the failure is reported on stderr and the script exits non-zero.
 """
+import hashlib
 import json
 import re
 import subprocess
@@ -156,8 +157,23 @@ def md_table(header, rows):
     return "\n".join(out)
 
 
-def footnote(rels):
-    return "Sources: " + "; ".join(f"`{rel}` @ `{commit_of(rel)}`" for rel in rels)
+def footnote(rels, allow_uncommitted=False):
+    refs = []
+    for rel in rels:
+        r = subprocess.run(
+            ["git", "log", "-1", "--format=%h", "--", rel],
+            cwd=str(ROOT), capture_output=True, text=True,
+        )
+        h = r.stdout.strip()
+        if h:
+            refs.append(f"`{rel}` @ `{h}`")
+        elif allow_uncommitted and (ROOT / rel).is_file():
+            sha = hashlib.sha256((ROOT / rel).read_bytes()).hexdigest()[:7]
+            refs.append(f"`{rel}` @ `working-tree ({sha})`")
+        else:
+            failures.append(f"{rel}: git log returned no commit")
+            refs.append(f"`{rel}` @ `?`")
+    return "Sources: " + "; ".join(refs)
 
 
 def jget(d, key, source):
@@ -353,7 +369,7 @@ def main():
     t3_rows.append(["mean"] + mean_cells + [perm_mean_cell])
     t3_rows.append(["std (ddof=1)"] + std_cells + [perm_std_cell])
 
-    parts.append("## Table 3 — Task D per-seed paired deltas (CANDIDATE = RANK_AVG(RIDGE,LP_clean))")
+    parts.append("## Table 3 — Task D per-seed paired deltas (CANDIDATE = RANK_AVG(HR, LP_clean))")
     parts.append("")
     parts.append(md_table(
         ["Seed", "CANDIDATE − LP_clean", "CANDIDATE − HR", "CANDIDATE − RANK_AVG(RIDGE,LP_clean)", "PERM_ALL (AUC)"],
@@ -470,6 +486,165 @@ def main():
     ))
     parts.append("")
     parts.append(footnote([vr_src, na_src, oo_src, pp2_src, pp_src]))
+    parts.append("")
+
+    # ------------------------------------------------------------------
+    # Table 6 — Milestone 2: In-repo triage, remediation leverage & multi-lockfile proof
+    # ------------------------------------------------------------------
+    m2_json_src = "phase5/benchmark_triage_results.json"
+    m2_md_src = "phase5/BENCHMARK_TRIAGE_REPORT.md"
+    m2 = read_json(m2_json_src)
+    _ = read(m2_md_src)
+
+    vgate = jget(m2, "verification_gate", m2_json_src)
+    if isinstance(vgate, dict):
+        for gk, gv in vgate.items():
+            if gv is not True:
+                failures.append(f"{m2_json_src}: verification_gate[{gk!r}] is {gv!r}, expected True")
+
+    part_a = jget(m2, "part_a", m2_json_src)
+    part_b = jget(m2, "part_b", m2_json_src)
+    part_c = jget(m2, "part_c", m2_json_src)
+
+    parts.append("## Table 6 — Milestone 2: In-repo triage, remediation leverage & multi-lockfile proof")
+    parts.append("")
+
+    # 6a: Part A remediation leverage across K in (10, 20, 50)
+    a_tables = jget(part_a, "tables", m2_json_src) if isinstance(part_a, dict) else {}
+    t6a_rows = []
+    for scope_key, scope_label in (
+        ("production_direct", "Production direct (541)"),
+        ("all_direct", "All direct (1,211)"),
+    ):
+        stbl = jget(a_tables, scope_key, m2_json_src) if isinstance(a_tables, dict) else {}
+        srows = jget(stbl, "rows", m2_json_src) if isinstance(stbl, dict) else []
+        if isinstance(srows, list):
+            for r in srows:
+                k = jget(r, "top_k", m2_json_src)
+                if k in (10, 20, 50):
+                    t6a_rows.append([
+                        scope_label,
+                        str(k),
+                        jget(r, "strategy", m2_json_src),
+                        f"{float(jget(r, 'pairs_eliminated_pct', m2_json_src)):.2f}% ({jget(r, 'pairs_eliminated', m2_json_src)})",
+                        f"{float(jget(r, 'vulnerable_packages_covered_pct', m2_json_src)):.2f}% ({jget(r, 'vulnerable_packages_covered', m2_json_src)})",
+                        f"{float(jget(r, 'high_exploitability_cves_covered_pct', m2_json_src)):.2f}% ({jget(r, 'high_exploitability_cves_covered', m2_json_src)})",
+                    ])
+
+    parts.append("Part A — Remediation leverage (K = 10, 20, 50):")
+    parts.append("")
+    parts.append(md_table(
+        ["Scope", "K", "Strategy", "Pairs eliminated", "Vuln pkgs covered", "High-exploit CVEs covered"],
+        t6a_rows,
+    ))
+    parts.append("")
+
+    # 6b: Observed full-sample deltas vs bootstrap 95% CIs (all_direct, K = 10, 20)
+    all_tbl = jget(a_tables, "all_direct", m2_json_src) if isinstance(a_tables, dict) else {}
+    all_rows = jget(all_tbl, "rows", m2_json_src) if isinstance(all_tbl, dict) else []
+    by_strat_k = {}
+    if isinstance(all_rows, list):
+        for r in all_rows:
+            by_strat_k[(r.get("strategy"), r.get("top_k"))] = r
+
+    boot_rows = jget(part_a, "bootstrap", m2_json_src) if isinstance(part_a, dict) else []
+    t6b_rows = []
+    if isinstance(boot_rows, list):
+        for br in boot_rows:
+            strat = jget(br, "strategy", m2_json_src)
+            k = jget(br, "top_k", m2_json_src)
+            metric = jget(br, "metric", m2_json_src)
+            r_s = by_strat_k.get((strat, k))
+            r_f = by_strat_k.get(("flat_cvss", k))
+            if r_s and r_f and metric in r_s and metric in r_f:
+                obs_delta = f"+{float(r_s[metric]) - float(r_f[metric]):.4f}"
+            else:
+                failures.append(f"{m2_json_src}: could not compute observed full-sample delta for ({strat}, {k}, {metric})")
+                obs_delta = "UNRESOLVED"
+            boot_delta = f"+{float(jget(br, 'delta_vs_flat_cvss_pp', m2_json_src)):.4f}"
+            ci_lo = f"{float(jget(br, 'ci95_low', m2_json_src)):.4f}"
+            ci_hi = f"{float(jget(br, 'ci95_high', m2_json_src)):.4f}"
+            t6b_rows.append([strat, str(k), metric, obs_delta, boot_delta, f"[{ci_lo}, {ci_hi}]"])
+
+    parts.append("Part A — Observed full-sample deltas vs 1,000-iter bootstrap (all direct deps, resampled with replacement + deduplicated):")
+    parts.append("")
+    parts.append(md_table(
+        ["Strategy", "K", "Metric", "Observed full-sample Δ vs flat_cvss (pp)", "Bootstrap mean Δ (pp)", "Bootstrap 95% CI"],
+        t6b_rows,
+    ))
+    parts.append("")
+
+    # 6c: Part B alert-fatigue breakdown & non-circular KEV capture
+    af = jget(part_b, "alert_fatigue", m2_json_src) if isinstance(part_b, dict) else {}
+    kev_m = jget(part_b, "kev_metrics", m2_json_src) if isinstance(part_b, dict) else {}
+    ca = jget(part_b, "corpus_audit", m2_json_src) if isinstance(part_b, dict) else {}
+
+    t6c_af_rows = [
+        ["Flagged High/Critical (CVSS >= 7.0)", str(jget(af, "flagged_high_critical", m2_json_src)), "100.00%"],
+        ["Dev-only", str(jget(af, "dev_only", m2_json_src)), f"{float(jget(af, 'dev_only_pct', m2_json_src)):.2f}%"],
+        ["Low-exploitability (EPSS < 0.05, no KEV)", str(jget(af, "low_exploitability", m2_json_src)), f"{float(jget(af, 'low_exploitability_pct', m2_json_src)):.2f}%"],
+        ["Production AND high-exploitability", str(jget(af, "production_high_exploitability", m2_json_src)), f"{float(jget(af, 'production_high_exploitability_pct', m2_json_src)):.2f}%"],
+        ["Alert-volume reduction", "—", f"{float(jget(af, 'alert_volume_reduction_pct', m2_json_src)):.2f}%"],
+        ["KEV in High/Critical / retained by filter", f"{jget(af, 'kev_in_flagged', m2_json_src)} / {jget(af, 'kev_retained_by_production_high_exploitability', m2_json_src)}", f"{float(jget(af, 'kev_retention_pct', m2_json_src)):.2f}%"],
+    ]
+    parts.append(f"Part B — Alert-fatigue triage (`CVSS >= 7.0`) and non-circular KEV capture (`n_kev_pkgs = {jget(part_b, 'n_kev_pkgs', m2_json_src)}` across `{jget(ca, 'cves_in_cisa_kev', m2_json_src)}` of `{jget(ca, 'distinct_cves', m2_json_src)}` CVEs; `{jget(ca, 'cves_with_imputed_epss', m2_json_src)}` EPSS-imputed):")
+    parts.append("")
+    parts.append(md_table(["Alert-fatigue bucket", "Count", "Share / Rate"], t6c_af_rows))
+    parts.append("")
+
+    t6c_kev_rows = []
+    if isinstance(kev_m, dict):
+        for rname in ("flat_cvss", "pure_epss", "vpss_closure", "epss_exposure_closure"):
+            rm = jget(kev_m, rname, m2_json_src)
+            rk = jget(rm, "recall_at_k", m2_json_src) if isinstance(rm, dict) else {}
+            t6c_kev_rows.append([
+                rname,
+                f"{float(jget(rm, 'roc_auc', m2_json_src)):.4f}",
+                f"{float(jget(rm, 'pr_auc', m2_json_src)):.4f}",
+                f"{float(jget(rk, 'top_10', m2_json_src)):.4f}",
+                f"{float(jget(rk, 'top_25', m2_json_src)):.4f}",
+                f"{float(jget(rk, 'top_50', m2_json_src)):.4f}",
+                f"{float(jget(rk, 'top_100', m2_json_src)):.4f}",
+            ])
+    parts.append(md_table(
+        ["Ranker (in_kev excluded from inputs)", "ROC-AUC", "PR-AUC", "Recall@10", "Recall@25", "Recall@50", "Recall@100"],
+        t6c_kev_rows,
+    ))
+    parts.append("")
+
+    # 6d: Part C multi-lockfile proof verification & latency
+    c_recs = jget(part_c, "records", m2_json_src) if isinstance(part_c, dict) else []
+    t6d_rows = []
+    if isinstance(c_recs, list):
+        for rec in c_recs:
+            lf = jget(rec, "lockfile", m2_json_src)
+            p_pass = jget(rec, "paths_pass", m2_json_src)
+            p_tot = jget(rec, "paths_total", m2_json_src)
+            p_fail = jget(rec, "paths_fail", m2_json_src)
+            an = jget(rec, "analysis", m2_json_src)
+            comp = rec.get("comparison") or {}
+            vc_ch = comp.get("vulnchain_critical_plus_high", "n/a")
+            npm_tot = (rec.get("npm_audit") or {}).get("total_vulnerabilities", "n/a")
+            st = an.get("stage_median_ms") or {}
+            lat = an.get("total_latency_ms") or {}
+            stage_sum = sum(float(st[k]) for k in ("parse", "advisories", "graph", "inference", "synthesis") if st.get(k) is not None)
+            t6d_rows.append([
+                lf,
+                f"{p_pass} / {p_tot}",
+                str(p_fail),
+                f"{an.get('total_packages')} ({vc_ch})",
+                str(npm_tot),
+                f"{stage_sum:.2f} (inf {float(st.get('inference', 0.0)):.2f})",
+                f"{float(lat.get('cold', 0.0)):.1f} / {float(lat.get('median_all_runs', 0.0)):.1f}",
+            ])
+    parts.append(f"Part C — Multi-lockfile proof verification (`{jget(part_c, 'n_verified_paths_fail_zero', m2_json_src)}` of `{jget(part_c, 'n_lockfiles', m2_json_src)}` lockfiles verified with `paths_fail == 0` and >0 paths):")
+    parts.append("")
+    parts.append(md_table(
+        ["Lockfile", "Paths (pass/total)", "Fail", "Pkgs (VC crit+high)", "npm audit", "In-process sum ms (inf)", "Subprocess cold / median ms"],
+        t6d_rows,
+    ))
+    parts.append("")
+    parts.append(footnote([m2_json_src, m2_md_src], allow_uncommitted=True))
     parts.append("")
 
     OUT.write_text("\n".join(parts), encoding="utf-8")

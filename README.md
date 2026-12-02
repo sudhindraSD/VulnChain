@@ -1,28 +1,76 @@
 # VulnChain
 
-VulnChain is an automated supply chain vulnerability propagation and risk ranking pipeline powered by heterogeneous graph neural networks (VulnGAT-HR).
+VulnChain is an npm supply-chain vulnerability propagation, triage, and proof-verification pipeline powered by heterogeneous graph neural networks (`VulnGAT-HR`), depth-decayed weak supervision (`VPSS`), exploit-likelihood enrichment (`EPSS` + `CISA KEV`), and deterministic path verification (`vulnchain.proof`).
 
-## Architecture & Structure
-- `data_pipeline/`: Data collection, OSV and npm scraping, author extraction, and heterogeneous graph construction pipeline (Phases 1-3).
-- `TrainModel/`: Core model definition, heterogeneous GNN layers (`vulngat.py`, `layers.py`, `loss.py`), training loops, and evaluation metrics.
-- `phase4/`: 51-repo dataset, VPSS labels, reconciled comparison, and Colab experiment outputs.
-- `phase5/`: Defect-corrected protocol execution (`v2dc`), EPSS arms integration, multi-seed masked edge audit, ablation studies, and HR validation benchmarks.
-- `webapp/`: Interactive vulnerability ranking dashboard with Python backend and React/Vite frontend.
-- `docs/` & `presentations/`: Design documentation, research papers, and presentations.
+## Quickstart (Windows)
 
-## Regenerating Large Files
+```powershell
+# 1. Install Python dependencies into the project venv
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
 
-Due to repository size constraints and GitHub best practices, single files exceeding 50MB are excluded from version control:
+# 2. Build the React frontend bundle
+cd webapp\frontend
+npm install
+npm run build
+cd ..\..
 
-### 1. `phase5/v2dc_checkpoints.zip` (~71.08 MB)
-- **Description:** Contains the 20 defect-corrected model checkpoints (`v2dc_full_v2_p{10,30,50}_s{42,123,456,789,1024}.pt`) across all seeds and masking fractions.
-- **How to Rebuild:**
-  1. Generate the Colab rerun notebook:
-     ```bash
-     python phase5/generate_v2_notebook_rerun.py
-     ```
-  2. Package the Colab dataset bundle:
-     ```bash
-     python phase5/build_v2_colab_zip.py
-     ```
-  3. Execute `phase5/vulngat_v2_training_rerun.ipynb` in Google Colab (GPU runtime). The final cells train all seed configurations, validate against pre-flight gates, and zip the output checkpoints to `v2dc_checkpoints.zip`.
+# 3. Start the FastAPI web workbench on http://127.0.0.1:8000
+.\venv\Scripts\python.exe webapp\server.py
+```
+
+For offline operation (using `phase5/bench_run/vulnchain_graph.json` and `phase5/bench_run/osv_cache.json` with zero live OSV network calls):
+
+```powershell
+$env:VULNCHAIN_OFFLINE = "1"
+.\venv\Scripts\python.exe webapp\server.py
+```
+
+Run the analyzer CLI directly on a lockfile:
+
+```powershell
+.\venv\Scripts\python.exe phase5\bench_run\analyze_project.py demo\sample-lock.json --offline --json report.json
+```
+
+## Architecture & Repository Structure
+
+- **`data_pipeline/`**: Lockfile extraction, npm registry/GitHub/OSV enrichment, `VPSS` weak-label computation, and heterogeneous graph assembly (`51` npm repositories: `12,405` `Package` nodes, `883` `CVE` nodes, `3,878` `Author` nodes; `60,789` `dependsOn`, `2,632` `hasVulnerability`, `12,390` `maintainedBy`, and `2,632` `introducedBy` edges).
+- **`TrainModel/`**: `VulnGAT` model definition (`core/model/vulngat.py`, `layers.py`, `loss.py`), training loops, and masked-edge leak audits. `VulnGAT-HR` uses 3 stacked relational `HANLayer` blocks (`hidden_dim=128`, `num_heads=4`, `LayerNorm` + residual, `dropout=0.3`) aggregating 4 forward + 4 reverse edge types via unweighted `.mean(dim=0)`, followed by an MSE-only classifier head refit (`phase5/phase1_head_refit.py` → `phase5/models/vulngat_hr_full.pt`).
+- **`phase4/` & `phase5/`**: 51-repo graph & labels, leak-fixed masked-edge evaluations, Task D confirmatory rank-fusion gate (`CANDIDATE = RANK_AVG(HR, LP_clean)`, mean paired Δ ROC-AUC `+0.065746` vs. `LP_clean` and `+0.030896` vs. secondary comparator `RANK_AVG(RIDGE, LP_clean)` across fresh seeds `[2001..2005]`), terminal `VulnGAT v2.1-dc` (`35` runs), and the Milestone 2 triage & proof benchmark (`phase5/benchmark_triage_and_proof.py`).
+- **`phase5/bench_run/analyze_project.py` (Backend Analyzer)**:
+  - Batch OSV lookups via `POST https://api.osv.dev/v1/querybatch` (`100` packages/chunk, `5s` timeout, `3`-failure circuit breaker, `500`-package live query cap, cached in `phase5/bench_run/osv_cache.json`).
+  - `EPSS` and `CISA KEV` enrichment from `phase5/epss_data_51repo.json` (`max_epss`, `in_kev`, `kev_count`, `high_epss_count`).
+  - Leak-free per-input edge-masking diagnostic (`project_audit`): clears `Package` dim 6 (`has_known_cve_history`) alongside masking `hasVulnerability` edges, comparing unmasked `VulnGAT-HR`, masked `VulnGAT-HR`, feature shuffle, neighbor label propagation, and per-package BFS floors (`0.08` direct / `0.04` transitive).
+  - 5-stage pipeline telemetry (`pipeline_stages`: `parse`, `advisories`, `graph`, `inference`, `synthesis`).
+- **`webapp/` (API & Frontend Workbench)**:
+  - FastAPI server (`webapp/server.py`): `GET /api/health`, `POST /api/analyze/demo`, `POST /api/analyze` (validates npm `package-lock.json` v1/v2/v3, rejects `yarn.lock`/`pnpm-lock.yaml`, and returns JSON `404` on `/api/*` errors rather than SPA HTML).
+  - React + Vite progressive-disclosure workbench (`webapp/frontend/`): 4 tabs (**Triage**, **Attack Paths & Graph**, **Remediation Plan**, **Model Diagnostics**), white-canvas interactive SVG dependency subgraph with hover-chain isolation, slide-over `PackageDrawer`, JSON/CSV exports, and 1-click sample lockfile demo.
+- **`vulnchain/proof/` & `proof/`**: Standalone stdlib root-to-vulnerable path enumerator (`python -m vulnchain.proof`) and independent path verifier (`proof/verify_paths.py`).
+- **`paper/` & `paper_notes/`**: Self-contained IEEE conference manuscript (`paper/vulnchain_ieee.tex`, `paper/make_paper_docx.py` → `paper/VulnChain_IEEE_Paper.docx`) and script-generated claims/tables (`paper_notes/claims_ledger.md`, `paper_notes/make_tables.py` → `paper_notes/paper_tables.md`).
+
+## In-Repo Triage & Proof Benchmark Highlights
+
+Generated by `.\venv\Scripts\python.exe phase5/benchmark_triage_and_proof.py` into [phase5/benchmark_triage_results.json](phase5/benchmark_triage_results.json) and [phase5/BENCHMARK_TRIAGE_REPORT.md](phase5/BENCHMARK_TRIAGE_REPORT.md):
+
+- **Remediation Leverage (51-Repo Graph, `12,405` Packages):** Across `541` production direct dependencies, Top-10 prioritization via `vulnchain_vpss` / `vulnchain_blast_greedy` eliminates `33.38%–35.30%` of exposure pairs (~12× over `flat_cvss` at `2.84%`) and covers `49.04%–50.00%` of reachable vulnerable packages (vs. `8.36%` for `flat_cvss`); at `K=50`, submodular `vulnchain_blast_greedy_cve` covers `92.00%` (`23/25`) of high-exploitability CVEs vs. `56.00%` (`14/25`) for `flat_cvss`.
+- **Alert-Fatigue Reduction & Non-Circular KEV Capture:** Filtering `680` `CVSS >= 7.0` High/Critical packages by production scope and exploitability retains `50` (`7.35%`) actionable alerts — a `92.65%` alert-volume reduction (`78.68%` low-EPSS `< 0.05`, `42.79%` dev-only). With `in_kev` held out from all rankers (`n = 3` KEV packages across `2` CVEs), `flat_cvss` scores `0.48` ROC-AUC / `0.00` Recall@100 vs. `1.00` / `1.00` for `pure_epss` and `0.99` / `1.00` (Recall@50) for `epss_exposure_closure`.
+- **Multi-Lockfile Proof & In-Process Latency:** `58/58` verified root-to-vulnerable paths (`paths_fail == 0`, `0` no-path packages) across 4 vulnerable repository lockfiles (`demo/sample-lock.json` `34/34`, `TrainModel/sample_test_lock.json` `2/2`, `TrainModel/target_package_lock.json` `13/13`, `TrainModel/user_package_lock.json` `9/9`), plus transparent reporting of `webapp/frontend/package-lock.json` (`0/0` offline KB advisories). In-process stage medians sum to `338.9–430.4 ms` (~340–430 ms) across the 4 vulnerable lockfiles (`328.2 ms` on `webapp/frontend`; GNN inference `64.5–80.0 ms`).
+
+## Reproducing the Paper & Tables
+
+Every figure in `paper/` and `paper_notes/` traces to in-repo artifacts (zero external repositories):
+
+```powershell
+# Regenerate Markdown tables from committed & in-repo benchmark sources
+python paper_notes/make_tables.py
+
+# Regenerate the IEEE Word manuscript (paper/VulnChain_IEEE_Paper.docx)
+.\venv\Scripts\python.exe paper/make_paper_docx.py
+```
+
+## Regenerating Large Checkpoints (`>50 MB`, Excluded from Git)
+
+`phase5/v2dc_checkpoints.zip` (~71.08 MB, containing the 35 defect-corrected `v2dc_*` checkpoints from the terminal `VulnGAT v2.1-dc` matrix) is excluded from version control via `.gitignore`. To rebuild it:
+
+1. Generate the Colab rerun notebook: `.\venv\Scripts\python.exe phase5/generate_v2_notebook_rerun.py`
+2. Package the Colab bundle: `.\venv\Scripts\python.exe phase5/build_v2_colab_zip.py`
+3. Execute `phase5/vulngat_v2_training_rerun.ipynb` on a GPU runtime in Google Colab to produce `v2dc_checkpoints.zip`.
