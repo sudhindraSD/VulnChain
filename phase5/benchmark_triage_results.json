@@ -1,0 +1,1632 @@
+{
+  "generated_utc": "2026-12-02T13:57:25Z",
+  "inputs": {
+    "epss_data": "phase5/epss_data_51repo.json",
+    "graph": "phase4/vulnchain_graph.json",
+    "kb": "phase5/bench_run/vulnchain_graph.json",
+    "osv_cache": "phase5/bench_run/osv_cache.json",
+    "vpss_labels": "phase4/vpss_labels_51repo.json"
+  },
+  "part_a": {
+    "bootstrap": [
+      {
+        "ci95_high": 18.1144,
+        "ci95_low": 11.442,
+        "delta_vs_flat_cvss_pp": 15.0243,
+        "iterations": 1000,
+        "metric": "pairs_eliminated_pct",
+        "seed": 42,
+        "strategy": "vulnchain_vpss",
+        "top_k": 10
+      },
+      {
+        "ci95_high": 44.2497,
+        "ci95_low": 31.2498,
+        "delta_vs_flat_cvss_pp": 38.4696,
+        "iterations": 1000,
+        "metric": "vulnerable_packages_covered_pct",
+        "seed": 42,
+        "strategy": "vulnchain_vpss",
+        "top_k": 10
+      },
+      {
+        "ci95_high": 28.8005,
+        "ci95_low": 20.3148,
+        "delta_vs_flat_cvss_pp": 24.5784,
+        "iterations": 1000,
+        "metric": "pairs_eliminated_pct",
+        "seed": 42,
+        "strategy": "vulnchain_vpss",
+        "top_k": 20
+      },
+      {
+        "ci95_high": 46.3924,
+        "ci95_low": 30.7364,
+        "delta_vs_flat_cvss_pp": 39.0179,
+        "iterations": 1000,
+        "metric": "vulnerable_packages_covered_pct",
+        "seed": 42,
+        "strategy": "vulnchain_vpss",
+        "top_k": 20
+      },
+      {
+        "ci95_high": 21.7774,
+        "ci95_low": 16.5618,
+        "delta_vs_flat_cvss_pp": 19.2574,
+        "iterations": 1000,
+        "metric": "pairs_eliminated_pct",
+        "seed": 42,
+        "strategy": "vulnchain_blast_greedy",
+        "top_k": 10
+      },
+      {
+        "ci95_high": 44.678,
+        "ci95_low": 33.7604,
+        "delta_vs_flat_cvss_pp": 39.731,
+        "iterations": 1000,
+        "metric": "vulnerable_packages_covered_pct",
+        "seed": 42,
+        "strategy": "vulnchain_blast_greedy",
+        "top_k": 10
+      },
+      {
+        "ci95_high": 34.288,
+        "ci95_low": 27.4677,
+        "delta_vs_flat_cvss_pp": 30.9916,
+        "iterations": 1000,
+        "metric": "pairs_eliminated_pct",
+        "seed": 42,
+        "strategy": "vulnchain_blast_greedy",
+        "top_k": 20
+      },
+      {
+        "ci95_high": 46.6324,
+        "ci95_low": 31.2672,
+        "delta_vs_flat_cvss_pp": 39.3537,
+        "iterations": 1000,
+        "metric": "vulnerable_packages_covered_pct",
+        "seed": 42,
+        "strategy": "vulnchain_blast_greedy",
+        "top_k": 20
+      }
+    ],
+    "graph_cve_nodes": 883,
+    "graph_packages": 12405,
+    "greedy_pair_note": "Exposure pairs are keyed by their direct root, so patching root u can only eliminate pairs (u, v) and the pair-greedy marginal rule is separable across roots: it reduces to ranking by reachable vulnerable-package count. The CVE-coverage greedy variant is genuinely submodular.",
+    "n_direct_all": 1211,
+    "n_direct_production": 541,
+    "tables": {
+      "all_direct": {
+        "label": "all_direct",
+        "n_direct": 1211,
+        "rows": [
+          {
+            "high_exploitability_cves_covered": 2,
+            "high_exploitability_cves_covered_pct": 7.6923,
+            "pairs_eliminated": 3,
+            "pairs_eliminated_pct": 0.0349,
+            "selected": 1,
+            "strategy": "flat_cvss",
+            "top_k": 1,
+            "vulnerable_packages_covered": 3,
+            "vulnerable_packages_covered_pct": 0.3421
+          },
+          {
+            "high_exploitability_cves_covered": 3,
+            "high_exploitability_cves_covered_pct": 11.5385,
+            "pairs_eliminated": 16,
+            "pairs_eliminated_pct": 0.1862,
+            "selected": 3,
+            "strategy": "flat_cvss",
+            "top_k": 3,
+            "vulnerable_packages_covered": 16,
+            "vulnerable_packages_covered_pct": 1.8244
+          },
+          {
+            "high_exploitability_cves_covered": 5,
+            "high_exploitability_cves_covered_pct": 19.2308,
+            "pairs_eliminated": 42,
+            "pairs_eliminated_pct": 0.4887,
+            "selected": 5,
+            "strategy": "flat_cvss",
+            "top_k": 5,
+            "vulnerable_packages_covered": 32,
+            "vulnerable_packages_covered_pct": 3.6488
+          },
+          {
+            "high_exploitability_cves_covered": 5,
+            "high_exploitability_cves_covered_pct": 19.2308,
+            "pairs_eliminated": 74,
+            "pairs_eliminated_pct": 0.861,
+            "selected": 10,
+            "strategy": "flat_cvss",
+            "top_k": 10,
+            "vulnerable_packages_covered": 52,
+            "vulnerable_packages_covered_pct": 5.9293
+          },
+          {
+            "high_exploitability_cves_covered": 8,
+            "high_exploitability_cves_covered_pct": 30.7692,
+            "pairs_eliminated": 115,
+            "pairs_eliminated_pct": 1.338,
+            "selected": 20,
+            "strategy": "flat_cvss",
+            "top_k": 20,
+            "vulnerable_packages_covered": 82,
+            "vulnerable_packages_covered_pct": 9.3501
+          },
+          {
+            "high_exploitability_cves_covered": 15,
+            "high_exploitability_cves_covered_pct": 57.6923,
+            "pairs_eliminated": 406,
+            "pairs_eliminated_pct": 4.7237,
+            "selected": 50,
+            "strategy": "flat_cvss",
+            "top_k": 50,
+            "vulnerable_packages_covered": 226,
+            "vulnerable_packages_covered_pct": 25.7697
+          },
+          {
+            "high_exploitability_cves_covered": 4,
+            "high_exploitability_cves_covered_pct": 15.3846,
+            "pairs_eliminated": 71,
+            "pairs_eliminated_pct": 0.8261,
+            "selected": 1,
+            "strategy": "out_degree",
+            "top_k": 1,
+            "vulnerable_packages_covered": 71,
+            "vulnerable_packages_covered_pct": 8.0958
+          },
+          {
+            "high_exploitability_cves_covered": 4,
+            "high_exploitability_cves_covered_pct": 15.3846,
+            "pairs_eliminated": 84,
+            "pairs_eliminated_pct": 0.9773,
+            "selected": 3,
+            "strategy": "out_degree",
+            "top_k": 3,
+            "vulnerable_packages_covered": 82,
+            "vulnerable_packages_covered_pct": 9.3501
+          },
+          {
+            "high_exploitability_cves_covered": 5,
+            "high_exploitability_cves_covered_pct": 19.2308,
+            "pairs_eliminated": 226,
+            "pairs_eliminated_pct": 2.6294,
+            "selected": 5,
+            "strategy": "out_degree",
+            "top_k": 5,
+            "vulnerable_packages_covered": 163,
+            "vulnerable_packages_covered_pct": 18.5861
+          },
+          {
+            "high_exploitability_cves_covered": 7,
+            "high_exploitability_cves_covered_pct": 26.9231,
+            "pairs_eliminated": 354,
+            "pairs_eliminated_pct": 4.1187,
+            "selected": 10,
+            "strategy": "out_degree",
+            "top_k": 10,
+            "vulnerable_packages_covered": 217,
+            "vulnerable_packages_covered_pct": 24.7434
+          },
+          {
+            "high_exploitability_cves_covered": 8,
+            "high_exploitability_cves_covered_pct": 30.7692,
+            "pairs_eliminated": 775,
+            "pairs_eliminated_pct": 9.0169,
+            "selected": 20,
+            "strategy": "out_degree",
+            "top_k": 20,
+            "vulnerable_packages_covered": 306,
+            "vulnerable_packages_covered_pct": 34.8917
+          },
+          {
+            "high_exploitability_cves_covered": 8,
+            "high_exploitability_cves_covered_pct": 30.7692,
+            "pairs_eliminated": 1322,
+            "pairs_eliminated_pct": 15.381,
+            "selected": 50,
+            "strategy": "out_degree",
+            "top_k": 50,
+            "vulnerable_packages_covered": 414,
+            "vulnerable_packages_covered_pct": 47.2064
+          },
+          {
+            "high_exploitability_cves_covered": 1,
+            "high_exploitability_cves_covered_pct": 3.8462,
+            "pairs_eliminated": 96,
+            "pairs_eliminated_pct": 1.1169,
+            "selected": 1,
+            "strategy": "vulnchain_vpss",
+            "top_k": 1,
+            "vulnerable_packages_covered": 96,
+            "vulnerable_packages_covered_pct": 10.9464
+          },
+          {
+            "high_exploitability_cves_covered": 6,
+            "high_exploitability_cves_covered_pct": 23.0769,
+            "pairs_eliminated": 271,
+            "pairs_eliminated_pct": 3.153,
+            "selected": 3,
+            "strategy": "vulnchain_vpss",
+            "top_k": 3,
+            "vulnerable_packages_covered": 190,
+            "vulnerable_packages_covered_pct": 21.6648
+          },
+          {
+            "high_exploitability_cves_covered": 6,
+            "high_exploitability_cves_covered_pct": 23.0769,
+            "pairs_eliminated": 524,
+            "pairs_eliminated_pct": 6.0966,
+            "selected": 5,
+            "strategy": "vulnchain_vpss",
+            "top_k": 5,
+            "vulnerable_packages_covered": 276,
+            "vulnerable_packages_covered_pct": 31.4709
+          },
+          {
+            "high_exploitability_cves_covered": 8,
+            "high_exploitability_cves_covered_pct": 30.7692,
+            "pairs_eliminated": 871,
+            "pairs_eliminated_pct": 10.1338,
+            "selected": 10,
+            "strategy": "vulnchain_vpss",
+            "top_k": 10,
+            "vulnerable_packages_covered": 311,
+            "vulnerable_packages_covered_pct": 35.4618
+          },
+          {
+            "high_exploitability_cves_covered": 14,
+            "high_exploitability_cves_covered_pct": 53.8462,
+            "pairs_eliminated": 1599,
+            "pairs_eliminated_pct": 18.6038,
+            "selected": 20,
+            "strategy": "vulnchain_vpss",
+            "top_k": 20,
+            "vulnerable_packages_covered": 415,
+            "vulnerable_packages_covered_pct": 47.3204
+          },
+          {
+            "high_exploitability_cves_covered": 16,
+            "high_exploitability_cves_covered_pct": 61.5385,
+            "pairs_eliminated": 3166,
+            "pairs_eliminated_pct": 36.8354,
+            "selected": 50,
+            "strategy": "vulnchain_vpss",
+            "top_k": 50,
+            "vulnerable_packages_covered": 508,
+            "vulnerable_packages_covered_pct": 57.9247
+          },
+          {
+            "high_exploitability_cves_covered": 7,
+            "high_exploitability_cves_covered_pct": 26.9231,
+            "pairs_eliminated": 173,
+            "pairs_eliminated_pct": 2.0128,
+            "selected": 1,
+            "strategy": "vulnchain_blast_greedy",
+            "top_k": 1,
+            "vulnerable_packages_covered": 173,
+            "vulnerable_packages_covered_pct": 19.7263
+          },
+          {
+            "high_exploitability_cves_covered": 7,
+            "high_exploitability_cves_covered_pct": 26.9231,
+            "pairs_eliminated": 501,
+            "pairs_eliminated_pct": 5.829,
+            "selected": 3,
+            "strategy": "vulnchain_blast_greedy",
+            "top_k": 3,
+            "vulnerable_packages_covered": 253,
+            "vulnerable_packages_covered_pct": 28.8483
+          },
+          {
+            "high_exploitability_cves_covered": 7,
+            "high_exploitability_cves_covered_pct": 26.9231,
+            "pairs_eliminated": 764,
+            "pairs_eliminated_pct": 8.8889,
+            "selected": 5,
+            "strategy": "vulnchain_blast_greedy",
+            "top_k": 5,
+            "vulnerable_packages_covered": 278,
+            "vulnerable_packages_covered_pct": 31.699
+          },
+          {
+            "high_exploitability_cves_covered": 7,
+            "high_exploitability_cves_covered_pct": 26.9231,
+            "pairs_eliminated": 1237,
+            "pairs_eliminated_pct": 14.3921,
+            "selected": 10,
+            "strategy": "vulnchain_blast_greedy",
+            "top_k": 10,
+            "vulnerable_packages_covered": 346,
+            "vulnerable_packages_covered_pct": 39.4527
+          },
+          {
+            "high_exploitability_cves_covered": 8,
+            "high_exploitability_cves_covered_pct": 30.7692,
+            "pairs_eliminated": 2092,
+            "pairs_eliminated_pct": 24.3397,
+            "selected": 20,
+            "strategy": "vulnchain_blast_greedy",
+            "top_k": 20,
+            "vulnerable_packages_covered": 417,
+            "vulnerable_packages_covered_pct": 47.5485
+          },
+          {
+            "high_exploitability_cves_covered": 8,
+            "high_exploitability_cves_covered_pct": 30.7692,
+            "pairs_eliminated": 3869,
+            "pairs_eliminated_pct": 45.0145,
+            "selected": 50,
+            "strategy": "vulnchain_blast_greedy",
+            "top_k": 50,
+            "vulnerable_packages_covered": 478,
+            "vulnerable_packages_covered_pct": 54.504
+          },
+          {
+            "high_exploitability_cves_covered": 7,
+            "high_exploitability_cves_covered_pct": 26.9231,
+            "pairs_eliminated": 173,
+            "pairs_eliminated_pct": 2.0128,
+            "selected": 1,
+            "strategy": "vulnchain_blast_greedy_cve",
+            "top_k": 1,
+            "vulnerable_packages_covered": 173,
+            "vulnerable_packages_covered_pct": 19.7263
+          },
+          {
+            "high_exploitability_cves_covered": 10,
+            "high_exploitability_cves_covered_pct": 38.4615,
+            "pairs_eliminated": 290,
+            "pairs_eliminated_pct": 3.3741,
+            "selected": 3,
+            "strategy": "vulnchain_blast_greedy_cve",
+            "top_k": 3,
+            "vulnerable_packages_covered": 213,
+            "vulnerable_packages_covered_pct": 24.2873
+          },
+          {
+            "high_exploitability_cves_covered": 11,
+            "high_exploitability_cves_covered_pct": 42.3077,
+            "pairs_eliminated": 364,
+            "pairs_eliminated_pct": 4.235,
+            "selected": 5,
+            "strategy": "vulnchain_blast_greedy_cve",
+            "top_k": 5,
+            "vulnerable_packages_covered": 253,
+            "vulnerable_packages_covered_pct": 28.8483
+          },
+          {
+            "high_exploitability_cves_covered": 14,
+            "high_exploitability_cves_covered_pct": 53.8462,
+            "pairs_eliminated": 656,
+            "pairs_eliminated_pct": 7.6323,
+            "selected": 10,
+            "strategy": "vulnchain_blast_greedy_cve",
+            "top_k": 10,
+            "vulnerable_packages_covered": 346,
+            "vulnerable_packages_covered_pct": 39.4527
+          },
+          {
+            "high_exploitability_cves_covered": 16,
+            "high_exploitability_cves_covered_pct": 61.5385,
+            "pairs_eliminated": 1047,
+            "pairs_eliminated_pct": 12.1815,
+            "selected": 20,
+            "strategy": "vulnchain_blast_greedy_cve",
+            "top_k": 20,
+            "vulnerable_packages_covered": 432,
+            "vulnerable_packages_covered_pct": 49.2588
+          },
+          {
+            "high_exploitability_cves_covered": 22,
+            "high_exploitability_cves_covered_pct": 84.6154,
+            "pairs_eliminated": 1671,
+            "pairs_eliminated_pct": 19.4415,
+            "selected": 50,
+            "strategy": "vulnchain_blast_greedy_cve",
+            "top_k": 50,
+            "vulnerable_packages_covered": 538,
+            "vulnerable_packages_covered_pct": 61.3455
+          }
+        ],
+        "total_exposure_pairs": 8595,
+        "universe_high_exploitability_cves": 26,
+        "universe_reachable_cves": 847,
+        "universe_reachable_vulnerable_packages": 877
+      },
+      "production_direct": {
+        "label": "production_direct",
+        "n_direct": 541,
+        "rows": [
+          {
+            "high_exploitability_cves_covered": 2,
+            "high_exploitability_cves_covered_pct": 8.0,
+            "pairs_eliminated": 3,
+            "pairs_eliminated_pct": 0.115,
+            "selected": 1,
+            "strategy": "flat_cvss",
+            "top_k": 1,
+            "vulnerable_packages_covered": 3,
+            "vulnerable_packages_covered_pct": 0.4823
+          },
+          {
+            "high_exploitability_cves_covered": 3,
+            "high_exploitability_cves_covered_pct": 12.0,
+            "pairs_eliminated": 16,
+            "pairs_eliminated_pct": 0.6133,
+            "selected": 3,
+            "strategy": "flat_cvss",
+            "top_k": 3,
+            "vulnerable_packages_covered": 16,
+            "vulnerable_packages_covered_pct": 2.5723
+          },
+          {
+            "high_exploitability_cves_covered": 5,
+            "high_exploitability_cves_covered_pct": 20.0,
+            "pairs_eliminated": 42,
+            "pairs_eliminated_pct": 1.6098,
+            "selected": 5,
+            "strategy": "flat_cvss",
+            "top_k": 5,
+            "vulnerable_packages_covered": 32,
+            "vulnerable_packages_covered_pct": 5.1447
+          },
+          {
+            "high_exploitability_cves_covered": 5,
+            "high_exploitability_cves_covered_pct": 20.0,
+            "pairs_eliminated": 74,
+            "pairs_eliminated_pct": 2.8363,
+            "selected": 10,
+            "strategy": "flat_cvss",
+            "top_k": 10,
+            "vulnerable_packages_covered": 52,
+            "vulnerable_packages_covered_pct": 8.3601
+          },
+          {
+            "high_exploitability_cves_covered": 8,
+            "high_exploitability_cves_covered_pct": 32.0,
+            "pairs_eliminated": 116,
+            "pairs_eliminated_pct": 4.4461,
+            "selected": 20,
+            "strategy": "flat_cvss",
+            "top_k": 20,
+            "vulnerable_packages_covered": 83,
+            "vulnerable_packages_covered_pct": 13.3441
+          },
+          {
+            "high_exploitability_cves_covered": 14,
+            "high_exploitability_cves_covered_pct": 56.0,
+            "pairs_eliminated": 380,
+            "pairs_eliminated_pct": 14.565,
+            "selected": 50,
+            "strategy": "flat_cvss",
+            "top_k": 50,
+            "vulnerable_packages_covered": 210,
+            "vulnerable_packages_covered_pct": 33.7621
+          },
+          {
+            "high_exploitability_cves_covered": 4,
+            "high_exploitability_cves_covered_pct": 16.0,
+            "pairs_eliminated": 71,
+            "pairs_eliminated_pct": 2.7213,
+            "selected": 1,
+            "strategy": "out_degree",
+            "top_k": 1,
+            "vulnerable_packages_covered": 71,
+            "vulnerable_packages_covered_pct": 11.4148
+          },
+          {
+            "high_exploitability_cves_covered": 7,
+            "high_exploitability_cves_covered_pct": 28.0,
+            "pairs_eliminated": 207,
+            "pairs_eliminated_pct": 7.9341,
+            "selected": 3,
+            "strategy": "out_degree",
+            "top_k": 3,
+            "vulnerable_packages_covered": 167,
+            "vulnerable_packages_covered_pct": 26.8489
+          },
+          {
+            "high_exploitability_cves_covered": 8,
+            "high_exploitability_cves_covered_pct": 32.0,
+            "pairs_eliminated": 365,
+            "pairs_eliminated_pct": 13.99,
+            "selected": 5,
+            "strategy": "out_degree",
+            "top_k": 5,
+            "vulnerable_packages_covered": 230,
+            "vulnerable_packages_covered_pct": 36.9775
+          },
+          {
+            "high_exploitability_cves_covered": 8,
+            "high_exploitability_cves_covered_pct": 32.0,
+            "pairs_eliminated": 428,
+            "pairs_eliminated_pct": 16.4048,
+            "selected": 10,
+            "strategy": "out_degree",
+            "top_k": 10,
+            "vulnerable_packages_covered": 252,
+            "vulnerable_packages_covered_pct": 40.5145
+          },
+          {
+            "high_exploitability_cves_covered": 11,
+            "high_exploitability_cves_covered_pct": 44.0,
+            "pairs_eliminated": 541,
+            "pairs_eliminated_pct": 20.7359,
+            "selected": 20,
+            "strategy": "out_degree",
+            "top_k": 20,
+            "vulnerable_packages_covered": 292,
+            "vulnerable_packages_covered_pct": 46.9453
+          },
+          {
+            "high_exploitability_cves_covered": 14,
+            "high_exploitability_cves_covered_pct": 56.0,
+            "pairs_eliminated": 1301,
+            "pairs_eliminated_pct": 49.8658,
+            "selected": 50,
+            "strategy": "out_degree",
+            "top_k": 50,
+            "vulnerable_packages_covered": 420,
+            "vulnerable_packages_covered_pct": 67.5241
+          },
+          {
+            "high_exploitability_cves_covered": 1,
+            "high_exploitability_cves_covered_pct": 4.0,
+            "pairs_eliminated": 96,
+            "pairs_eliminated_pct": 3.6796,
+            "selected": 1,
+            "strategy": "vulnchain_vpss",
+            "top_k": 1,
+            "vulnerable_packages_covered": 96,
+            "vulnerable_packages_covered_pct": 15.4341
+          },
+          {
+            "high_exploitability_cves_covered": 6,
+            "high_exploitability_cves_covered_pct": 24.0,
+            "pairs_eliminated": 271,
+            "pairs_eliminated_pct": 10.3871,
+            "selected": 3,
+            "strategy": "vulnchain_vpss",
+            "top_k": 3,
+            "vulnerable_packages_covered": 190,
+            "vulnerable_packages_covered_pct": 30.5466
+          },
+          {
+            "high_exploitability_cves_covered": 6,
+            "high_exploitability_cves_covered_pct": 24.0,
+            "pairs_eliminated": 524,
+            "pairs_eliminated_pct": 20.0843,
+            "selected": 5,
+            "strategy": "vulnchain_vpss",
+            "top_k": 5,
+            "vulnerable_packages_covered": 276,
+            "vulnerable_packages_covered_pct": 44.373
+          },
+          {
+            "high_exploitability_cves_covered": 8,
+            "high_exploitability_cves_covered_pct": 32.0,
+            "pairs_eliminated": 871,
+            "pairs_eliminated_pct": 33.3844,
+            "selected": 10,
+            "strategy": "vulnchain_vpss",
+            "top_k": 10,
+            "vulnerable_packages_covered": 311,
+            "vulnerable_packages_covered_pct": 50.0
+          },
+          {
+            "high_exploitability_cves_covered": 14,
+            "high_exploitability_cves_covered_pct": 56.0,
+            "pairs_eliminated": 1260,
+            "pairs_eliminated_pct": 48.2944,
+            "selected": 20,
+            "strategy": "vulnchain_vpss",
+            "top_k": 20,
+            "vulnerable_packages_covered": 354,
+            "vulnerable_packages_covered_pct": 56.9132
+          },
+          {
+            "high_exploitability_cves_covered": 17,
+            "high_exploitability_cves_covered_pct": 68.0,
+            "pairs_eliminated": 1824,
+            "pairs_eliminated_pct": 69.9118,
+            "selected": 50,
+            "strategy": "vulnchain_vpss",
+            "top_k": 50,
+            "vulnerable_packages_covered": 423,
+            "vulnerable_packages_covered_pct": 68.0064
+          },
+          {
+            "high_exploitability_cves_covered": 6,
+            "high_exploitability_cves_covered_pct": 24.0,
+            "pairs_eliminated": 159,
+            "pairs_eliminated_pct": 6.0943,
+            "selected": 1,
+            "strategy": "vulnchain_blast_greedy",
+            "top_k": 1,
+            "vulnerable_packages_covered": 159,
+            "vulnerable_packages_covered_pct": 25.5627
+          },
+          {
+            "high_exploitability_cves_covered": 6,
+            "high_exploitability_cves_covered_pct": 24.0,
+            "pairs_eliminated": 352,
+            "pairs_eliminated_pct": 13.4918,
+            "selected": 3,
+            "strategy": "vulnchain_blast_greedy",
+            "top_k": 3,
+            "vulnerable_packages_covered": 221,
+            "vulnerable_packages_covered_pct": 35.5305
+          },
+          {
+            "high_exploitability_cves_covered": 6,
+            "high_exploitability_cves_covered_pct": 24.0,
+            "pairs_eliminated": 536,
+            "pairs_eliminated_pct": 20.5443,
+            "selected": 5,
+            "strategy": "vulnchain_blast_greedy",
+            "top_k": 5,
+            "vulnerable_packages_covered": 251,
+            "vulnerable_packages_covered_pct": 40.3537
+          },
+          {
+            "high_exploitability_cves_covered": 7,
+            "high_exploitability_cves_covered_pct": 28.0,
+            "pairs_eliminated": 921,
+            "pairs_eliminated_pct": 35.3009,
+            "selected": 10,
+            "strategy": "vulnchain_blast_greedy",
+            "top_k": 10,
+            "vulnerable_packages_covered": 305,
+            "vulnerable_packages_covered_pct": 49.0354
+          },
+          {
+            "high_exploitability_cves_covered": 12,
+            "high_exploitability_cves_covered_pct": 48.0,
+            "pairs_eliminated": 1365,
+            "pairs_eliminated_pct": 52.3189,
+            "selected": 20,
+            "strategy": "vulnchain_blast_greedy",
+            "top_k": 20,
+            "vulnerable_packages_covered": 355,
+            "vulnerable_packages_covered_pct": 57.074
+          },
+          {
+            "high_exploitability_cves_covered": 14,
+            "high_exploitability_cves_covered_pct": 56.0,
+            "pairs_eliminated": 1930,
+            "pairs_eliminated_pct": 73.9747,
+            "selected": 50,
+            "strategy": "vulnchain_blast_greedy",
+            "top_k": 50,
+            "vulnerable_packages_covered": 429,
+            "vulnerable_packages_covered_pct": 68.9711
+          },
+          {
+            "high_exploitability_cves_covered": 6,
+            "high_exploitability_cves_covered_pct": 24.0,
+            "pairs_eliminated": 159,
+            "pairs_eliminated_pct": 6.0943,
+            "selected": 1,
+            "strategy": "vulnchain_blast_greedy_cve",
+            "top_k": 1,
+            "vulnerable_packages_covered": 159,
+            "vulnerable_packages_covered_pct": 25.5627
+          },
+          {
+            "high_exploitability_cves_covered": 9,
+            "high_exploitability_cves_covered_pct": 36.0,
+            "pairs_eliminated": 299,
+            "pairs_eliminated_pct": 11.4603,
+            "selected": 3,
+            "strategy": "vulnchain_blast_greedy_cve",
+            "top_k": 3,
+            "vulnerable_packages_covered": 235,
+            "vulnerable_packages_covered_pct": 37.7814
+          },
+          {
+            "high_exploitability_cves_covered": 12,
+            "high_exploitability_cves_covered_pct": 48.0,
+            "pairs_eliminated": 374,
+            "pairs_eliminated_pct": 14.335,
+            "selected": 5,
+            "strategy": "vulnchain_blast_greedy_cve",
+            "top_k": 5,
+            "vulnerable_packages_covered": 268,
+            "vulnerable_packages_covered_pct": 43.0868
+          },
+          {
+            "high_exploitability_cves_covered": 13,
+            "high_exploitability_cves_covered_pct": 52.0,
+            "pairs_eliminated": 549,
+            "pairs_eliminated_pct": 21.0425,
+            "selected": 10,
+            "strategy": "vulnchain_blast_greedy_cve",
+            "top_k": 10,
+            "vulnerable_packages_covered": 310,
+            "vulnerable_packages_covered_pct": 49.8392
+          },
+          {
+            "high_exploitability_cves_covered": 14,
+            "high_exploitability_cves_covered_pct": 56.0,
+            "pairs_eliminated": 619,
+            "pairs_eliminated_pct": 23.7256,
+            "selected": 20,
+            "strategy": "vulnchain_blast_greedy_cve",
+            "top_k": 20,
+            "vulnerable_packages_covered": 345,
+            "vulnerable_packages_covered_pct": 55.4662
+          },
+          {
+            "high_exploitability_cves_covered": 23,
+            "high_exploitability_cves_covered_pct": 92.0,
+            "pairs_eliminated": 1033,
+            "pairs_eliminated_pct": 39.5937,
+            "selected": 50,
+            "strategy": "vulnchain_blast_greedy_cve",
+            "top_k": 50,
+            "vulnerable_packages_covered": 433,
+            "vulnerable_packages_covered_pct": 69.6141
+          }
+        ],
+        "total_exposure_pairs": 2609,
+        "universe_high_exploitability_cves": 25,
+        "universe_reachable_cves": 679,
+        "universe_reachable_vulnerable_packages": 622
+      }
+    }
+  },
+  "part_b": {
+    "alert_fatigue": {
+      "alert_volume_reduction_pct": 92.6471,
+      "dev_only": 291,
+      "dev_only_pct": 42.7941,
+      "flagged_high_critical": 680,
+      "kev_in_flagged": 1,
+      "kev_retained_by_production_high_exploitability": 0,
+      "kev_retention_pct": 0.0,
+      "low_exploitability": 535,
+      "low_exploitability_pct": 78.6765,
+      "production_high_exploitability": 50,
+      "production_high_exploitability_pct": 7.3529
+    },
+    "corpus_audit": {
+      "cve_cvss_imputed_nodes": 0,
+      "cves_cvss_ge_7": 502,
+      "cves_cvss_ge_9": 108,
+      "cves_in_cisa_kev": 2,
+      "cves_in_graph": 883,
+      "cves_with_imputed_epss": 67,
+      "cves_with_real_epss": 804,
+      "cvss_median_imputed_value": 7.5,
+      "distinct_cves": 871,
+      "vulnerable_packages": 977
+    },
+    "in_kev_used_as": "evaluation target only (has_kev_cve)",
+    "in_kev_used_as_input": false,
+    "kev_metrics": {
+      "epss_exposure_closure": {
+        "pr_auc": 0.5812,
+        "recall_at_k": {
+          "top_10": 0.6667,
+          "top_100": 1.0,
+          "top_25": 0.6667,
+          "top_50": 1.0
+        },
+        "roc_auc": 0.9873
+      },
+      "flat_cvss": {
+        "pr_auc": 0.0048,
+        "recall_at_k": {
+          "top_10": 0.0,
+          "top_100": 0.0,
+          "top_25": 0.0,
+          "top_50": 0.0
+        },
+        "roc_auc": 0.4778
+      },
+      "pure_epss": {
+        "pr_auc": 0.5556,
+        "recall_at_k": {
+          "top_10": 1.0,
+          "top_100": 1.0,
+          "top_25": 1.0,
+          "top_50": 1.0
+        },
+        "roc_auc": 0.9973
+      },
+      "vpss_closure": {
+        "pr_auc": 0.0319,
+        "recall_at_k": {
+          "top_10": 0.0,
+          "top_100": 0.3333,
+          "top_25": 0.3333,
+          "top_50": 0.3333
+        },
+        "roc_auc": 0.8939
+      }
+    },
+    "kev_metrics_status": "computed",
+    "n_kev_pkgs": 3,
+    "n_vulnerable_packages_ranked": 977,
+    "ranker_inputs": {
+      "epss_exposure_closure": "EPSS x depth decay x exposure",
+      "flat_cvss": "max own CVSS",
+      "pure_epss": "max own EPSS (CVSS/100 fallback where EPSS is missing)",
+      "vpss_closure": "precomputed VPSS label (CVSS x depth decay x exposure)"
+    },
+    "top_packages": [
+      {
+        "epss_exposure_closure": 0.750569,
+        "flat_cvss": 6.9,
+        "has_kev_cve": true,
+        "is_dev": 0,
+        "package": "jquery@2.2.4",
+        "pure_epss": 0.99019,
+        "vpss_closure": 0.722222
+      },
+      {
+        "epss_exposure_closure": 0.683971,
+        "flat_cvss": 8.8,
+        "has_kev_cve": false,
+        "is_dev": 0,
+        "package": "snyk@1.305.0",
+        "pure_epss": 0.03007,
+        "vpss_closure": 0.974799
+      },
+      {
+        "epss_exposure_closure": 0.646454,
+        "flat_cvss": 6.9,
+        "has_kev_cve": true,
+        "is_dev": 0,
+        "package": "jquery@3.4.1",
+        "pure_epss": 0.99019,
+        "vpss_closure": 0.579832
+      },
+      {
+        "epss_exposure_closure": 0.611537,
+        "flat_cvss": 10.0,
+        "has_kev_cve": false,
+        "is_dev": 0,
+        "package": "next@15.2.2",
+        "pure_epss": 0.99225,
+        "vpss_closure": 0.962319
+      },
+      {
+        "epss_exposure_closure": 0.610717,
+        "flat_cvss": 10.0,
+        "has_kev_cve": false,
+        "is_dev": 0,
+        "package": "mongoose@5.3.16",
+        "pure_epss": 0.32676,
+        "vpss_closure": 0.943826
+      },
+      {
+        "epss_exposure_closure": 0.5676,
+        "flat_cvss": 9.5,
+        "has_kev_cve": false,
+        "is_dev": 0,
+        "package": "next@10.2.3",
+        "pure_epss": 0.44824,
+        "vpss_closure": 0.972622
+      },
+      {
+        "epss_exposure_closure": 0.539248,
+        "flat_cvss": 6.8,
+        "has_kev_cve": false,
+        "is_dev": 0,
+        "package": "pug@2.0.3",
+        "pure_epss": 0.04305,
+        "vpss_closure": 0.90016
+      },
+      {
+        "epss_exposure_closure": 0.539248,
+        "flat_cvss": 6.8,
+        "has_kev_cve": false,
+        "is_dev": 0,
+        "package": "pug@2.0.4",
+        "pure_epss": 0.04305,
+        "vpss_closure": 0.90016
+      },
+      {
+        "epss_exposure_closure": 0.531807,
+        "flat_cvss": 8.8,
+        "has_kev_cve": false,
+        "is_dev": 1,
+        "package": "snyk@1.278.1",
+        "pure_epss": 0.03007,
+        "vpss_closure": 0.952976
+      },
+      {
+        "epss_exposure_closure": 0.521316,
+        "flat_cvss": 10.0,
+        "has_kev_cve": false,
+        "is_dev": 0,
+        "package": "mongoose@5.0.1",
+        "pure_epss": 0.32676,
+        "vpss_closure": 0.938187
+      },
+      {
+        "epss_exposure_closure": 0.493767,
+        "flat_cvss": 5.9,
+        "has_kev_cve": false,
+        "is_dev": 1,
+        "package": "node-sass@4.12.0",
+        "pure_epss": 0.0082,
+        "vpss_closure": 0.953107
+      },
+      {
+        "epss_exposure_closure": 0.453554,
+        "flat_cvss": 9.8,
+        "has_kev_cve": false,
+        "is_dev": 0,
+        "package": "typeorm@0.2.24",
+        "pure_epss": 0.20299,
+        "vpss_closure": 0.930039
+      },
+      {
+        "epss_exposure_closure": 0.443585,
+        "flat_cvss": 5.3,
+        "has_kev_cve": false,
+        "is_dev": 1,
+        "package": "node-sass@4.14.1",
+        "pure_epss": 0.0082,
+        "vpss_closure": 0.948983
+      },
+      {
+        "epss_exposure_closure": 0.428671,
+        "flat_cvss": 10.0,
+        "has_kev_cve": false,
+        "is_dev": 0,
+        "package": "mongoose@4.2.4",
+        "pure_epss": 0.32676,
+        "vpss_closure": 0.922415
+      },
+      {
+        "epss_exposure_closure": 0.420127,
+        "flat_cvss": 4.3,
+        "has_kev_cve": false,
+        "is_dev": 0,
+        "package": "pm2@5.2.2",
+        "pure_epss": 0.00641,
+        "vpss_closure": 0.964977
+      },
+      {
+        "epss_exposure_closure": 0.418705,
+        "flat_cvss": 7.5,
+        "has_kev_cve": false,
+        "is_dev": 0,
+        "package": "swig@1.4.2",
+        "pure_epss": 0.01042,
+        "vpss_closure": 0.888198
+      },
+      {
+        "epss_exposure_closure": 0.410249,
+        "flat_cvss": 5.9,
+        "has_kev_cve": false,
+        "is_dev": 0,
+        "package": "bcrypt@1.0.3",
+        "pure_epss": 0.00785,
+        "vpss_closure": 0.972286
+      },
+      {
+        "epss_exposure_closure": 0.405879,
+        "flat_cvss": 10.0,
+        "has_kev_cve": false,
+        "is_dev": 0,
+        "package": "vm2@3.9.5",
+        "pure_epss": 0.72087,
+        "vpss_closure": 0.919022
+      },
+      {
+        "epss_exposure_closure": 0.402414,
+        "flat_cvss": 9.1,
+        "has_kev_cve": false,
+        "is_dev": 0,
+        "package": "lodash@4.6.1",
+        "pure_epss": 0.21333,
+        "vpss_closure": 0.865047
+      },
+      {
+        "epss_exposure_closure": 0.397231,
+        "flat_cvss": 8.1,
+        "has_kev_cve": false,
+        "is_dev": 0,
+        "package": "libxmljs@0.19.7",
+        "pure_epss": 0.01888,
+        "vpss_closure": 0.971726
+      }
+    ]
+  },
+  "part_c": {
+    "gate_pass": true,
+    "lockfiles_discovered": [
+      "demo/sample-lock.json",
+      "TrainModel/sample_test_lock.json",
+      "TrainModel/target_package_lock.json",
+      "TrainModel/user_package_lock.json",
+      "webapp/frontend/package-lock.json"
+    ],
+    "n_lockfiles": 5,
+    "n_verified_paths_fail_zero": 4,
+    "records": [
+      {
+        "analysis": {
+          "attack_paths": 23,
+          "dependency_edges": 248,
+          "high_epss_count": 1,
+          "kev_count": 0,
+          "remediations": 5,
+          "stage_median_ms": {
+            "advisories": 333.45,
+            "graph": 0.26,
+            "inference": 74.64,
+            "parse": 2.41,
+            "synthesis": 0.25
+          },
+          "status": "ok",
+          "tier_counts": {
+            "critical": 23,
+            "high": 7,
+            "moderate": 2,
+            "no_known_risk": 135,
+            "not_checked": 0
+          },
+          "total_latency_ms": {
+            "cold": 7331.1,
+            "median_all_runs": 7250.9
+          },
+          "total_packages": 167
+        },
+        "analysis_runs": [
+          {
+            "cold": true,
+            "elapsed_ms": 7331.1,
+            "exit_code": 0,
+            "run": 1
+          },
+          {
+            "cold": false,
+            "elapsed_ms": 7250.9,
+            "exit_code": 0,
+            "run": 2
+          },
+          {
+            "cold": false,
+            "elapsed_ms": 7091.0,
+            "exit_code": 0,
+            "run": 3
+          }
+        ],
+        "comparison": {
+          "npm_critical": 7,
+          "npm_high": 12,
+          "npm_total": 29,
+          "vulnchain_critical_plus_high": 30,
+          "vulnchain_high_epss_count": 1,
+          "vulnchain_kev_count": 0
+        },
+        "lockfile": "demo/sample-lock.json",
+        "npm_audit": {
+          "by_severity": {
+            "critical": 7,
+            "high": 12,
+            "info": 0,
+            "low": 6,
+            "moderate": 4
+          },
+          "detail": "",
+          "elapsed_ms": 3048.1,
+          "exit_code": 1,
+          "lockfile": "demo/sample-lock.json",
+          "npm_available": true,
+          "npm_path": "C:\\Program Files\\nodejs\\npm.CMD",
+          "status": "ok",
+          "total_vulnerabilities": 29
+        },
+        "packages_with_no_path": 0,
+        "paths_fail": 0,
+        "paths_fail_ok": true,
+        "paths_pass": 34,
+        "paths_total": 34,
+        "proof": {
+          "command": "python -m vulnchain.proof demo/sample-lock.json --json <tmp_proof.json>",
+          "counts": {
+            "edges": 266,
+            "enumerated_paths": 30,
+            "excluded_no_vulnerable_descendant": 156,
+            "excluded_not_reachable": 2,
+            "flagged_packages": 34,
+            "lockfile_entries": 193,
+            "max_hops": 8,
+            "max_paths": 200000,
+            "model_score_unresolved": 25,
+            "no_path_within_caps": 0,
+            "paths_printed": 34,
+            "truncated": false,
+            "truncation_reason": null,
+            "vulnerable_nodes": 26
+          },
+          "elapsed_ms": 442.4,
+          "exit_code": 0
+        },
+        "verify": {
+          "command": "python proof/verify_paths.py demo/sample-lock.json <tmp_proof.json> --kb phase5/bench_run/vulnchain_graph.json --cache phase5/bench_run/osv_cache.json",
+          "counts": {
+            "packages_total": 34,
+            "packages_with_no_path": 0,
+            "paths_fail": 0,
+            "paths_pass": 34,
+            "paths_total": 34
+          },
+          "elapsed_ms": 366.8,
+          "exit_code": 0
+        }
+      },
+      {
+        "analysis": {
+          "attack_paths": 2,
+          "dependency_edges": 3,
+          "high_epss_count": 1,
+          "kev_count": 0,
+          "remediations": 2,
+          "stage_median_ms": {
+            "advisories": 349.94,
+            "graph": 0.02,
+            "inference": 79.99,
+            "parse": 0.33,
+            "synthesis": 0.1
+          },
+          "status": "ok",
+          "tier_counts": {
+            "critical": 2,
+            "high": 0,
+            "moderate": 0,
+            "no_known_risk": 1,
+            "not_checked": 1
+          },
+          "total_latency_ms": {
+            "cold": 7799.6,
+            "median_all_runs": 7248.4
+          },
+          "total_packages": 4
+        },
+        "analysis_runs": [
+          {
+            "cold": true,
+            "elapsed_ms": 7799.6,
+            "exit_code": 0,
+            "run": 1
+          },
+          {
+            "cold": false,
+            "elapsed_ms": 7084.5,
+            "exit_code": 0,
+            "run": 2
+          },
+          {
+            "cold": false,
+            "elapsed_ms": 7248.4,
+            "exit_code": 0,
+            "run": 3
+          }
+        ],
+        "comparison": {
+          "npm_critical": 1,
+          "npm_high": 1,
+          "npm_total": 3,
+          "vulnchain_critical_plus_high": 2,
+          "vulnchain_high_epss_count": 1,
+          "vulnchain_kev_count": 0
+        },
+        "lockfile": "TrainModel/sample_test_lock.json",
+        "npm_audit": {
+          "by_severity": {
+            "critical": 1,
+            "high": 1,
+            "info": 0,
+            "low": 0,
+            "moderate": 1
+          },
+          "detail": "",
+          "elapsed_ms": 2475.6,
+          "exit_code": 1,
+          "lockfile": "TrainModel/sample_test_lock.json",
+          "npm_available": true,
+          "npm_path": "C:\\Program Files\\nodejs\\npm.CMD",
+          "status": "ok",
+          "total_vulnerabilities": 3
+        },
+        "packages_with_no_path": 0,
+        "paths_fail": 0,
+        "paths_fail_ok": true,
+        "paths_pass": 2,
+        "paths_total": 2,
+        "proof": {
+          "command": "python -m vulnchain.proof TrainModel/sample_test_lock.json --json <tmp_proof.json>",
+          "counts": {
+            "edges": 4,
+            "enumerated_paths": 2,
+            "excluded_no_vulnerable_descendant": 2,
+            "excluded_not_reachable": 0,
+            "flagged_packages": 2,
+            "lockfile_entries": 5,
+            "max_hops": 8,
+            "max_paths": 200000,
+            "model_score_unresolved": 0,
+            "no_path_within_caps": 0,
+            "paths_printed": 2,
+            "truncated": false,
+            "truncation_reason": null,
+            "vulnerable_nodes": 2
+          },
+          "elapsed_ms": 395.5,
+          "exit_code": 0
+        },
+        "verify": {
+          "command": "python proof/verify_paths.py TrainModel/sample_test_lock.json <tmp_proof.json> --kb phase5/bench_run/vulnchain_graph.json --cache phase5/bench_run/osv_cache.json",
+          "counts": {
+            "packages_total": 2,
+            "packages_with_no_path": 0,
+            "paths_fail": 0,
+            "paths_pass": 2,
+            "paths_total": 2
+          },
+          "elapsed_ms": 408.3,
+          "exit_code": 0
+        }
+      },
+      {
+        "analysis": {
+          "attack_paths": 10,
+          "dependency_edges": 19,
+          "high_epss_count": 3,
+          "kev_count": 0,
+          "remediations": 5,
+          "stage_median_ms": {
+            "advisories": 272.1,
+            "graph": 0.02,
+            "inference": 71.21,
+            "parse": 0.43,
+            "synthesis": 0.18
+          },
+          "status": "ok",
+          "tier_counts": {
+            "critical": 5,
+            "high": 5,
+            "moderate": 0,
+            "no_known_risk": 0,
+            "not_checked": 7
+          },
+          "total_latency_ms": {
+            "cold": 6028.1,
+            "median_all_runs": 6158.7
+          },
+          "total_packages": 17
+        },
+        "analysis_runs": [
+          {
+            "cold": true,
+            "elapsed_ms": 6028.1,
+            "exit_code": 0,
+            "run": 1
+          },
+          {
+            "cold": false,
+            "elapsed_ms": 6158.7,
+            "exit_code": 0,
+            "run": 2
+          },
+          {
+            "cold": false,
+            "elapsed_ms": 6304.1,
+            "exit_code": 0,
+            "run": 3
+          }
+        ],
+        "comparison": {
+          "npm_critical": 5,
+          "npm_high": 8,
+          "npm_total": 16,
+          "vulnchain_critical_plus_high": 10,
+          "vulnchain_high_epss_count": 3,
+          "vulnchain_kev_count": 0
+        },
+        "lockfile": "TrainModel/target_package_lock.json",
+        "npm_audit": {
+          "by_severity": {
+            "critical": 5,
+            "high": 8,
+            "info": 0,
+            "low": 0,
+            "moderate": 3
+          },
+          "detail": "",
+          "elapsed_ms": 4277.3,
+          "exit_code": 1,
+          "lockfile": "TrainModel/target_package_lock.json",
+          "npm_available": true,
+          "npm_path": "C:\\Program Files\\nodejs\\npm.CMD",
+          "status": "ok",
+          "total_vulnerabilities": 16
+        },
+        "packages_with_no_path": 0,
+        "paths_fail": 0,
+        "paths_fail_ok": true,
+        "paths_pass": 13,
+        "paths_total": 13,
+        "proof": {
+          "command": "python -m vulnchain.proof TrainModel/target_package_lock.json --json <tmp_proof.json>",
+          "counts": {
+            "edges": 20,
+            "enumerated_paths": 12,
+            "excluded_no_vulnerable_descendant": 4,
+            "excluded_not_reachable": 0,
+            "flagged_packages": 13,
+            "lockfile_entries": 18,
+            "max_hops": 8,
+            "max_paths": 200000,
+            "model_score_unresolved": 6,
+            "no_path_within_caps": 0,
+            "paths_printed": 13,
+            "truncated": false,
+            "truncation_reason": null,
+            "vulnerable_nodes": 9
+          },
+          "elapsed_ms": 426.5,
+          "exit_code": 0
+        },
+        "verify": {
+          "command": "python proof/verify_paths.py TrainModel/target_package_lock.json <tmp_proof.json> --kb phase5/bench_run/vulnchain_graph.json --cache phase5/bench_run/osv_cache.json",
+          "counts": {
+            "packages_total": 13,
+            "packages_with_no_path": 0,
+            "paths_fail": 0,
+            "paths_pass": 13,
+            "paths_total": 13
+          },
+          "elapsed_ms": 354.9,
+          "exit_code": 0
+        }
+      },
+      {
+        "analysis": {
+          "attack_paths": 4,
+          "dependency_edges": 215,
+          "high_epss_count": 0,
+          "kev_count": 0,
+          "remediations": 4,
+          "stage_median_ms": {
+            "advisories": 270.71,
+            "graph": 0.11,
+            "inference": 65.84,
+            "parse": 1.89,
+            "synthesis": 0.32
+          },
+          "status": "ok",
+          "tier_counts": {
+            "critical": 5,
+            "high": 0,
+            "moderate": 1,
+            "no_known_risk": 117,
+            "not_checked": 9
+          },
+          "total_latency_ms": {
+            "cold": 5939.9,
+            "median_all_runs": 6127.0
+          },
+          "total_packages": 132
+        },
+        "analysis_runs": [
+          {
+            "cold": true,
+            "elapsed_ms": 5939.9,
+            "exit_code": 0,
+            "run": 1
+          },
+          {
+            "cold": false,
+            "elapsed_ms": 6127.0,
+            "exit_code": 0,
+            "run": 2
+          },
+          {
+            "cold": false,
+            "elapsed_ms": 6253.4,
+            "exit_code": 0,
+            "run": 3
+          }
+        ],
+        "comparison": {
+          "npm_critical": 3,
+          "npm_high": 6,
+          "npm_total": 12,
+          "vulnchain_critical_plus_high": 5,
+          "vulnchain_high_epss_count": 0,
+          "vulnchain_kev_count": 0
+        },
+        "lockfile": "TrainModel/user_package_lock.json",
+        "npm_audit": {
+          "by_severity": {
+            "critical": 3,
+            "high": 6,
+            "info": 0,
+            "low": 0,
+            "moderate": 3
+          },
+          "detail": "",
+          "elapsed_ms": 2463.4,
+          "exit_code": 1,
+          "lockfile": "TrainModel/user_package_lock.json",
+          "npm_available": true,
+          "npm_path": "C:\\Program Files\\nodejs\\npm.CMD",
+          "status": "ok",
+          "total_vulnerabilities": 12
+        },
+        "packages_with_no_path": 0,
+        "paths_fail": 0,
+        "paths_fail_ok": true,
+        "paths_pass": 9,
+        "paths_total": 9,
+        "proof": {
+          "command": "python -m vulnchain.proof TrainModel/user_package_lock.json --json <tmp_proof.json>",
+          "counts": {
+            "edges": 222,
+            "enumerated_paths": 5,
+            "excluded_no_vulnerable_descendant": 129,
+            "excluded_not_reachable": 0,
+            "flagged_packages": 9,
+            "lockfile_entries": 139,
+            "max_hops": 8,
+            "max_paths": 200000,
+            "model_score_unresolved": 0,
+            "no_path_within_caps": 0,
+            "paths_printed": 9,
+            "truncated": false,
+            "truncation_reason": null,
+            "vulnerable_nodes": 4
+          },
+          "elapsed_ms": 399.9,
+          "exit_code": 0
+        },
+        "verify": {
+          "command": "python proof/verify_paths.py TrainModel/user_package_lock.json <tmp_proof.json> --kb phase5/bench_run/vulnchain_graph.json --cache phase5/bench_run/osv_cache.json",
+          "counts": {
+            "packages_total": 9,
+            "packages_with_no_path": 0,
+            "paths_fail": 0,
+            "paths_pass": 9,
+            "paths_total": 9
+          },
+          "elapsed_ms": 371.4,
+          "exit_code": 0
+        }
+      },
+      {
+        "analysis": {
+          "attack_paths": 0,
+          "dependency_edges": 92,
+          "high_epss_count": 0,
+          "kev_count": 0,
+          "remediations": 0,
+          "stage_median_ms": {
+            "advisories": 261.84,
+            "graph": 0.37,
+            "inference": 64.53,
+            "parse": 1.33,
+            "synthesis": 0.08
+          },
+          "status": "ok",
+          "tier_counts": {
+            "critical": 0,
+            "high": 0,
+            "moderate": 0,
+            "no_known_risk": 42,
+            "not_checked": 68
+          },
+          "total_latency_ms": {
+            "cold": 5874.9,
+            "median_all_runs": 5935.8
+          },
+          "total_packages": 110
+        },
+        "analysis_runs": [
+          {
+            "cold": true,
+            "elapsed_ms": 5874.9,
+            "exit_code": 0,
+            "run": 1
+          },
+          {
+            "cold": false,
+            "elapsed_ms": 5935.8,
+            "exit_code": 0,
+            "run": 2
+          },
+          {
+            "cold": false,
+            "elapsed_ms": 5984.4,
+            "exit_code": 0,
+            "run": 3
+          }
+        ],
+        "comparison": {
+          "npm_critical": 0,
+          "npm_high": 2,
+          "npm_total": 3,
+          "vulnchain_critical_plus_high": 0,
+          "vulnchain_high_epss_count": 0,
+          "vulnchain_kev_count": 0
+        },
+        "lockfile": "webapp/frontend/package-lock.json",
+        "npm_audit": {
+          "by_severity": {
+            "critical": 0,
+            "high": 2,
+            "info": 0,
+            "low": 0,
+            "moderate": 1
+          },
+          "detail": "",
+          "elapsed_ms": 2873.4,
+          "exit_code": 1,
+          "lockfile": "webapp/frontend/package-lock.json",
+          "npm_available": true,
+          "npm_path": "C:\\Program Files\\nodejs\\npm.CMD",
+          "status": "ok",
+          "total_vulnerabilities": 3
+        },
+        "packages_with_no_path": 0,
+        "paths_fail": 0,
+        "paths_fail_ok": true,
+        "paths_pass": 0,
+        "paths_total": 0,
+        "proof": {
+          "command": "python -m vulnchain.proof webapp/frontend/package-lock.json --json <tmp_proof.json>",
+          "counts": {
+            "edges": 96,
+            "enumerated_paths": 0,
+            "excluded_no_vulnerable_descendant": 60,
+            "excluded_not_reachable": 50,
+            "flagged_packages": 0,
+            "lockfile_entries": 111,
+            "max_hops": 8,
+            "max_paths": 200000,
+            "model_score_unresolved": 0,
+            "no_path_within_caps": 0,
+            "paths_printed": 0,
+            "truncated": false,
+            "truncation_reason": null,
+            "vulnerable_nodes": 0
+          },
+          "elapsed_ms": 404.7,
+          "exit_code": 0
+        },
+        "verify": {
+          "command": "python proof/verify_paths.py webapp/frontend/package-lock.json <tmp_proof.json> --kb phase5/bench_run/vulnchain_graph.json --cache phase5/bench_run/osv_cache.json",
+          "counts": {
+            "packages_total": 0,
+            "packages_with_no_path": 0,
+            "paths_fail": 0,
+            "paths_pass": 0,
+            "paths_total": 0
+          },
+          "elapsed_ms": 357.8,
+          "exit_code": 0
+        }
+      }
+    ]
+  },
+  "schema": "vulnchain/benchmark_triage_and_proof/1",
+  "verification_gate": {
+    "part_a_ci_present": true,
+    "part_a_covers_all_packages": true,
+    "part_a_direct_counts_exact": true,
+    "part_b_kev_excluded_from_inputs": true,
+    "part_c_at_least_3_lockfiles_verified": true,
+    "part_c_paths_fail_zero": true,
+    "temp_artifacts_removed": true
+  }
+}
