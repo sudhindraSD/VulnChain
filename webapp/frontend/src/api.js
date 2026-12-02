@@ -1,6 +1,6 @@
-// Client for the VulnChain backend (POST /api/analyze).
-// Client-side checks mirror the backend's validation for instant feedback on
-// obviously-bad files; the backend remains the authority for everything.
+// Client for the VulnChain backend (GET /api/health, POST /api/analyze,
+// POST /api/analyze/demo). Client-side checks mirror the backend's validation
+// for instant feedback on obviously-bad files; the backend stays the authority.
 
 const UNSUPPORTED = [
   { match: 'yarn.lock', manager: 'Yarn' },
@@ -49,27 +49,42 @@ export class AnalyzeError extends Error {
 
 function titleForStatus(status) {
   if (status === 400) return 'Unsupported file';
+  if (status === 404) return 'Demo unavailable';
   if (status === 422) return 'No file received';
   if (status === 504) return 'Analysis timed out';
   if (status === 502) return 'Analyzer failure';
   return `Request failed (${status})`;
 }
 
-export async function analyzeLockfile(file, signal) {
-  const form = new FormData();
-  form.append('file', file, file.name);
+function networkError() {
+  return new AnalyzeError(
+    'Cannot reach the VulnChain server',
+    'Is the backend running? Start it with: python webapp/server.py'
+  );
+}
 
+// Top-bar status pill. Rejects when the backend is not reachable.
+export async function checkHealth() {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 5000);
+  try {
+    const resp = await fetch('/api/health', { signal: ctrl.signal, headers: { Accept: 'application/json' } });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    return await resp.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function postAnalyze(url, body, signal) {
   let resp;
   try {
-    resp = await fetch('/api/analyze', { method: 'POST', body: form, signal });
+    resp = await fetch(url, { method: 'POST', body, signal });
   } catch (err) {
     if (err.name === 'AbortError') {
       throw new AnalyzeError('Analysis timed out', 'The model took too long to respond. Please try again.');
     }
-    throw new AnalyzeError(
-      'Cannot reach the VulnChain server',
-      'Is the backend running? Start it with: python webapp/server.py'
-    );
+    throw networkError();
   }
 
   const data = await resp.json().catch(() => null);
@@ -77,4 +92,14 @@ export async function analyzeLockfile(file, signal) {
     throw new AnalyzeError(titleForStatus(resp.status), data?.detail || 'The request failed.');
   }
   return data;
+}
+
+export function analyzeLockfile(file, signal) {
+  const form = new FormData();
+  form.append('file', file, file.name);
+  return postAnalyze('/api/analyze', form, signal);
+}
+
+export function analyzeDemo(signal) {
+  return postAnalyze('/api/analyze/demo', undefined, signal);
 }

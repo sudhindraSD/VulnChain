@@ -1,86 +1,135 @@
-import React, { useCallback, useRef, useState } from 'react';
-import UploadZone from './components/UploadZone.jsx';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import TopBar from './components/TopBar.jsx';
 import LoadingView from './components/LoadingView.jsx';
 import ErrorPanel from './components/ErrorPanel.jsx';
 import ResultsView from './components/ResultsView.jsx';
-import { analyzeLockfile, preflightError, AnalyzeError } from './api.js';
+import PackageDrawer from './components/PackageDrawer.jsx';
+import { analyzeLockfile, analyzeDemo, checkHealth, preflightError, AnalyzeError } from './api.js';
+import { Landing } from './components/UploadZone.jsx';
+
+const TIMEOUT_MS = 150000;
 
 export default function App() {
+  const [health, setHealth] = useState({ ok: null });
   const [phase, setPhase] = useState('idle'); // idle | loading | results | error
-  const [fileName, setFileName] = useState('');
   const [report, setReport] = useState(null);
+  const [filename, setFilename] = useState('');
   const [error, setError] = useState(null);
+  const [drawerPkg, setDrawerPkg] = useState(null);
+
+  const abortRef = useRef(null);
   const lastFileRef = useRef(null);
 
-  const runAnalysis = useCallback(async (file) => {
-    lastFileRef.current = file;
-    setFileName(file.name);
+  useEffect(() => {
+    let alive = true;
+    checkHealth()
+      .then((h) => alive && setHealth({ ok: true, ...h }))
+      .catch(() => alive && setHealth({ ok: false }));
+    return () => {
+      alive = false;
+    };
+  }, []);
 
-    const problem = await preflightError(file);
-    if (problem) {
-      setError(new AnalyzeError('Unsupported file', problem));
-      setPhase('error');
-      return;
-    }
+  useEffect(() => () => abortRef.current?.abort(), []);
 
+  const run = useCallback(async (loader, name) => {
+    abortRef.current?.abort();
+    const ctrl = new AbortController();
+    abortRef.current = ctrl;
+    const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+
+    setFilename(name);
+    setDrawerPkg(null);
+    setError(null);
     setPhase('loading');
-    const controller = new AbortController();
-    // Hard client cap, slightly above the backend's own 120s script timeout —
-    // the UI must never hang silently.
-    const timer = setTimeout(() => controller.abort(), 150_000);
+
     try {
-      const result = await analyzeLockfile(file, controller.signal);
-      setReport(result);
+      const data = await loader(ctrl.signal);
+      setReport(data);
+      if (data?.filename) setFilename(data.filename);
       setPhase('results');
     } catch (err) {
-      setError(err instanceof AnalyzeError ? err : new AnalyzeError('Unexpected error', String(err)));
+      setError(
+        err instanceof AnalyzeError
+          ? err
+          : new AnalyzeError('Something went wrong', String(err?.message || err))
+      );
       setPhase('error');
     } finally {
       clearTimeout(timer);
     }
   }, []);
 
-  const reset = useCallback(() => {
-    setPhase('idle');
+  const handleFile = useCallback(
+    async (file) => {
+      const problem = await preflightError(file);
+      if (problem) {
+        setFilename(file.name);
+        setError(new AnalyzeError('Unsupported file', problem));
+        setPhase('error');
+        return;
+      }
+      lastFileRef.current = file;
+      run((signal) => analyzeLockfile(file, signal), file.name);
+    },
+    [run]
+  );
+
+  const handleDemo = useCallback(() => {
+    lastFileRef.current = null;
+    run((signal) => analyzeDemo(signal), 'sample-lock.json');
+  }, [run]);
+
+  const handleReset = useCallback(() => {
+    abortRef.current?.abort();
+    lastFileRef.current = null;
     setReport(null);
     setError(null);
-    setFileName('');
-    lastFileRef.current = null;
+    setDrawerPkg(null);
+    setPhase('idle');
   }, []);
 
-  return (
-    <div className="shell">
-      <header className="masthead">
-        <div className="brand">
-          <svg className="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-            <path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-4z" />
-          </svg>
-          <span>VulnChain</span>
-        </div>
-        <span className="masthead-sub">GNN-powered dependency risk analysis</span>
-      </header>
+  const retry = useCallback(() => {
+    if (lastFileRef.current) handleFile(lastFileRef.current);
+    else handleDemo();
+  }, [handleFile, handleDemo]);
 
-      <main>
-        {phase === 'idle' && <UploadZone onFile={runAnalysis} />}
-        {phase === 'loading' && <LoadingView fileName={fileName} />}
+  const demoAvailable = health.ok === true ? health.demo_available !== false : true;
+
+  return (
+    <div className="app">
+      <a className="skip-link" href="#main">Skip to content</a>
+      <TopBar health={health} onHome={handleReset} />
+
+      <main id="main" className="app-main">
+        {phase === 'idle' && (
+          <Landing onFile={handleFile} onDemo={handleDemo} demoAvailable={demoAvailable} health={health} />
+        )}
+        {phase === 'loading' && <LoadingView fileName={filename} />}
         {phase === 'error' && (
-          <ErrorPanel
-            error={error}
-            canRetry={!!lastFileRef.current}
-            onRetry={() => lastFileRef.current && runAnalysis(lastFileRef.current)}
-            onReset={reset}
+          <ErrorPanel error={error} canRetry={!!lastFileRef.current} onRetry={retry} onReset={handleReset} />
+        )}
+        {phase === 'results' && report && (
+          <ResultsView
+            report={report}
+            filename={filename}
+            onReset={handleReset}
+            onOpenPackage={setDrawerPkg}
           />
         )}
-        {phase === 'results' && <ResultsView report={report} fileName={fileName} onReset={reset} />}
       </main>
 
-      <footer className="footer">
-        <span>Risk tiers use the analyzer&rsquo;s own cutoffs&nbsp;· ≥40% critical&nbsp;· ≥20% high&nbsp;· ≥8% moderate</span>
-        {report && (
-          <span className="footer-meta">
-            request {report.request_id} · {new Date(report.timestamp).toLocaleTimeString()}
-          </span>
-        )}
+      <PackageDrawer
+        pkg={drawerPkg}
+        report={report}
+        onClose={() => setDrawerPkg(null)}
+      />
+
+      <footer className="app-foot">
+        <span>VulnChain · VulnGAT-HR</span>
+        <span className="app-foot-note">
+          Risk scores are model output on the uploaded lockfile. No package code is executed.
+        </span>
       </footer>
     </div>
   );
