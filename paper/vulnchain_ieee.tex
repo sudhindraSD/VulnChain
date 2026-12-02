@@ -1,0 +1,492 @@
+% VulnChain — IEEE conference-format paper (mirror of VulnChain_IEEE_Paper.docx).
+% Compile: pdflatex vulnchain_ieee.tex   (requires IEEEtran.cls)
+% Numbers are copied verbatim from paper_notes/claims_ledger.md and
+% paper_notes/paper_tables.md; see paper/make_paper_docx.py for the docx twin.
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{booktabs}
+\usepackage{amsmath}
+
+\begin{document}
+
+\title{VulnChain: Audited Weak Supervision and Heterogeneous Graph Attention
+for Software Supply-Chain Vulnerability Propagation}
+
+\author{\IEEEauthorblockN{[Author Name], [Co-author Name]}
+\IEEEauthorblockA{[Department, Institution], [City, Country]\\
+\texttt{author@example.edu}}}
+
+\maketitle
+
+\begin{abstract}
+Transitive dependencies dominate modern software supply chains, yet mainstream
+scanners emit binary alerts that ignore propagation topology, maintainer
+signals, and un-rated advisories. VulnChain models a lockfile-derived
+dependency universe as a heterogeneous graph of packages, CVE advisories, and
+authors, and trains VulnGAT, a three-layer heterogeneous graph attention
+network, to regress a continuous package risk score under weak supervision
+from a depth-decayed Vulnerability Propagation Scoring System (VPSS). The
+paper's central contribution is methodological: a pre-registered, leak-audited
+evaluation protocol under which every headline number is either gated or
+explicitly withdrawn. On a 51-repository npm graph (12{,}405 packages,
+60{,}789 \texttt{dependsOn} edges), a rank-fusion candidate beats its strongest
+audited comparator by a pre-registered margin (mean paired $\Delta$ ROC-AUC
+$+0.0657$, threshold $0.02$, PASS), while an in-repo remediation-leverage and
+multi-lockfile benchmark eliminates $33.38\%$--$35.30\%$ of production exposure
+pairs at $K{=}10$ ($+30.55$--$+32.46$~pp over flat CVSS), cuts High/Critical
+alert volume by $92.65\%$, and independently verifies $58/58$ dependency paths
+across four vulnerable lockfiles with zero failures. Negative results ---
+an invalid hybrid, a failing permuted-label control, and a failing temporal
+split --- are reported in full.
+\end{abstract}
+
+\begin{IEEEkeywords}
+software supply chain security, heterogeneous graph neural networks, weak
+supervision, vulnerability propagation, leak audit, pre-registered
+evaluation, npm
+\end{IEEEkeywords}
+
+\section{Introduction}
+A developer executing a single install command pulls in a transitive
+dependency tree of hundreds of libraries maintained by hundreds of unrelated
+developers. Existing tooling exhibits four structural deficiencies:
+(1)~binary alerts without topology context --- a CVE on a leaf package is
+reported, but its propagated effect on the application root is not computed;
+(2)~alert fatigue, as a large share of flagged vulnerabilities sit in dormant
+or development-only paths; (3)~zero-day blind spots, because advisories
+without an official CVSS vector receive zero risk from flat rule engines; and
+(4)~neglect of human signals such as abandonment, single-maintainer ownership,
+or weak account hygiene.
+
+VulnChain addresses these gaps with relational deep learning over a
+heterogeneous dependency graph. Its contributions are: (i)~a three-type,
+four-edge graph schema built end-to-end from lockfiles, the npm registry,
+GitHub, and OSV.dev; (ii)~a bit-exact reconstruction of the VPSS
+weak-supervision formulation of~\cite{vpss} as the regression target;
+(iii)~VulnGAT, a heterogeneous graph attention network with a contrastive
+regularizer; and (iv)~an audited evaluation protocol in which every reported
+number is classified as pre-registered, post-hoc, or invalid, with all
+leakage discovered during the audit disclosed.
+
+\section{Related Work}
+VPSS~\cite{vpss} defines depth-decayed vulnerability propagation scoring for
+supply chains and supplies the theoretical label function adopted here.
+HAN~\cite{han} contributes cross-relation attention, and HGCL~\cite{hgcl} the
+contrastive-view recipe adapted for regularization. DySec~\cite{dysec} and
+OSCAR~\cite{oscar} demonstrate dynamic dependency-graph modeling for
+malicious package and poisoning-attack detection; graph-based vulnerability
+learning is further evidenced by~\cite{wen}, transformer-based advisory
+classification by~\cite{stagedvulbert}, and graph attention for attack-path
+generation by~\cite{gatapg}. Ecosystem-level malicious package detection in
+npm is studied in~\cite{malnpm}, whose authors' Amalfi tool~\cite{amalfi}
+pioneered large-scale semantic analysis of registry metadata.
+Sentence-BERT~\cite{sbert} and MPNet~\cite{mpnet} supply the frozen sentence
+encoder used for advisory text.
+
+\section{System Overview}
+The pipeline proceeds in five stages: (1)~repository extraction --- clone,
+parse \texttt{package-lock.json}, resolve the full transitive closure;
+(2)~enrichment --- npm registry metadata, GitHub author profiles, OSV
+advisories with CVSS scores; (3)~graph assembly into the schema of
+Table~\ref{tab:schema}; (4)~weak labeling with VPSS (Section~V) and training
+of VulnGAT (Section~VI); (5)~a proof module that explains every flagged
+package as a verified dependency path and compares the flagged set against
+\texttt{npm audit} on \texttt{demo/sample-lock.json} (extended to multi-lockfile
+verification in Section~VIII).
+
+\begin{table}[!t]
+\caption{Heterogeneous graph schema.}
+\label{tab:schema}
+\centering\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Element & Name & Representation & Source \\
+\midrule
+Node & Package & 10-dim continuous & lockfile + npm registry \\
+Node & CVE (GHSA) & 768-dim emb.\ + CVSS & SentenceBERT on OSV text \\
+Node & Author & 7-dim continuous & GitHub + npm maintainers \\
+Edge & \texttt{dependsOn} & directed P$\to$P & lockfile requirements \\
+Edge & \texttt{hasVulnerability} & directed P$\to$C & version-range vs OSV \\
+Edge & \texttt{maintainedBy} & directed P$\to$A & resolved identity \\
+Edge & \texttt{introducedBy} & directed C$\to$A & advisory attribution \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Node Features}
+Package features (10-dim \texttt{PACKAGE\_FEATURE\_ORDER}) are:
+[0]~\texttt{is\_direct\_dependency}, [1]~\texttt{is\_dev\_dependency},
+[2]~\texttt{out\_degree}, [3]~\texttt{depth\_in\_tree},
+[4]~\texttt{version\_recency\_days}, [5]~\texttt{versions\_behind\_latest},
+[6]~\texttt{has\_known\_cve\_history}, [7]~\texttt{weekly\_downloads\_log},
+[8]~\texttt{is\_deprecated}, and [9]~\texttt{license\_risk\_flag}. Author features are
+account age, packages maintained, packages with known CVEs, days since last
+commit, organization flag, 2FA flag (hard-coded 0 --- not exposed by public
+APIs), and a derived reputation score. Missing values are median-imputed and
+the imputation is documented per feature.
+
+\section{Weak Supervision: VPSS}
+Manual ground-truth risk labels do not exist at registry scale, so labels come
+from a bit-exact reconstruction of the VPSS formulation~\cite{vpss}. For
+package $p$, BFS runs outward through \texttt{dependsOn}; every surviving
+(vulnerability $v$, CVE $c$) pair at BFS depth $d$ contributes
+\begin{equation}
+\mathrm{raw}(p) = \sum_{d} \Big[\sum \mathrm{CVSS}(c)\cdot 0.7^{\,d}\Big]\cdot
+\mathrm{exposure}(p)
+\end{equation}
+where $\mathrm{exposure}(p)$ is a discrete tier multiplier: $1.00$ direct
+production, $0.50$ direct development, $0.30$ transitive production, $0.15$
+transitive development. Raw mass is squashed by a fixed
+Michaelis--Menten saturating transform with $K=10.0$:
+\begin{equation}
+\mathrm{VPSS}(p) = \frac{\mathrm{raw}(p)}{\mathrm{raw}(p)+10.0}
+\end{equation}
+Summation (not maximum) is used because blast radius is cumulative; the
+saturating transform is strictly monotonic, unlike hard clipping at $10$,
+which would collapse all raw sums above $10$ to $1.0$ and zero the gradient
+in the tail. $K$ is a fixed mathematical constant, not a learned parameter,
+so no label information can leak across splits. Labels are rounded to six
+decimals.
+
+\section{VulnGAT Architecture}
+\subsection{Heterogeneous Attention}
+Each node type is projected into a shared 128-dimensional space by a
+type-specific linear map $W_\tau$ (Package $10{\to}128$, CVE $769{\to}128$,
+Author $7{\to}128$). Three stacked relational \texttt{HANLayer} blocks
+(\texttt{hidden\_dim}=128, \texttt{num\_heads}=4, \texttt{dropout}=0.3) then
+apply per-relation \texttt{HeteroGATConv} modules across four forward and four
+reverse edge types and aggregate incoming relation messages per target node type
+via an unweighted mean (\texttt{.mean(dim=0)}) followed by residual addition
+and per-type \texttt{LayerNorm} (with no cross-relation semantic-attention
+weights, adapting only per-relation attention from~\cite{han}). A classifier
+head $\mathrm{Linear}(128,1)\to\sigma$ produces the package risk score.
+
+\subsection{Contrastive Regularization and Training}
+Because labels are weak, base VulnGAT training optimizes
+$L = L_{\mathrm{MSE}} + 0.1\,L_{\mathrm{InfoNCE}}$ with edge-dropout graph views
+($p=0.2$, $\tau=0.5$) following the contrastive recipe of~\cite{hgcl}, using
+Adam ($\mathrm{lr}=1\mathrm{e}{-3}$, weight decay $1\mathrm{e}{-5}$, max 100
+epochs, patience 10, base seed 42). MSE is mandatory: VPSS labels are
+continuous expected blast radii in $[0,1]$, not binary classes. For
+\texttt{VulnGAT-HR}, the 51-repository encoder is frozen and a fresh
+$\mathrm{Linear}(128,1)\to\sigma$ head is refit with MSE only using Adam
+($\mathrm{lr}=1\mathrm{e}{-3}$, batch size 32, max 500 epochs, patience 50,
+base seed 42, selected on non-zero validation Spearman), yielding the frozen
+checkpoint \texttt{vulngat\_hr\_full.pt}. Separately, a failed/terminal
+intervention (\texttt{VulnGAT v2.1-dc}) evaluated a 2-layer
+\texttt{HeteroConv(GATConv)} model trained with AdamW
+($\mathrm{lr}=5\mathrm{e}{-4}$, weight decay $1\mathrm{e}{-4}$, max 100 epochs,
+patience 15, rank weight $0.20$, auxiliary weight $0.30$ across masking arms
+$0.10/0.30/0.50$) on seeds 42/123/456/789/1024 and failed both pre-registered
+gates. By contrast, Task~D trained no new model and evaluated the frozen
+\texttt{VulnGAT-HR} checkpoint (\texttt{vulngat\_hr\_full.pt}) in inference
+mode on fresh 50\% edge-masking seeds $[2001\text{--}2005]$.
+
+\section{Evaluation Protocol}
+All comparisons are pre-registered: the metric (ROC-AUC over
+flagged-vs-clean rankings), the success bar, and the seeds are fixed in
+committed files before any run, and no threshold is re-tuned afterwards. The
+audit discovered that the original label-propagation comparator
+(LP\_original) scored against a known-set that leaked through shared-CVE
+edges; its $0.719099\pm0.006897$ is withdrawn and replaced by LP\_clean,
+computed after recomputing VPSS labels on a masked graph with the audited
+\texttt{hasVulnerability} edges removed. A C\&S hybrid whose $0.825$ ``PASS''
+rested on all 8{,}682 evaluated negatives lying inside the known set is
+likewise withdrawn (Table~\ref{tab:negative}). Repository-level splits follow
+a strict provenance rule: the held-out test repository
+\texttt{saleor-storefront} contributes 1{,}341 exclusive nodes (10.8\%),
+validation \texttt{practica} 541 (4.4\%), and training the remaining 49
+repositories plus 2{,}046 mixed-provenance nodes (10{,}523, 84.8\%) of the
+12{,}405-package graph, with zero leaked nodes verified. A pre-registered
+caveat records that the test repository is a React/Next.js frontend while
+training is dominated by Express/Node backends, so a test-side gap is
+interpreted as ecosystem domain shift, not model failure, and no re-splitting
+is permitted.
+
+\section{Results}
+\begin{table}[!t]
+\caption{Leak audit of gate comparators (5 seeds).}
+\label{tab:gate}
+\centering\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Comparator & Mean $\pm$ Std ROC-AUC & Status \\
+\midrule
+LP\_original (withdrawn) & $0.719099\pm0.006897$ & INVALID --- leaky \\
+LP\_clean (masked graph) & $0.632905\pm0.007867$ & pre-registered \\
+VulnGAT-HR (candidate) & $0.631473\pm0.004468$ & pre-registered \\
+BFS (reference only) & $0.528650\pm0.003851$ & pre-registered \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:gate} reports the audited gate: with the leak removed,
+LP\_clean drops from $0.719$ to $0.633$ and VulnGAT-HR
+($0.631473\pm0.004468$) is statistically indistinguishable from it; BFS is
+reference-only.
+
+\begin{table}[!t]
+\caption{Negative and withdrawn results.}
+\label{tab:negative}
+\centering\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Result & Value & Verdict \\
+\midrule
+C\&S hybrid ROC-AUC & $0.824964\pm0.002222$ & INVALID (neg.\ leak) \\
+C\&S paired $\Delta$ over LP\_clean & $+0.192059$ & withdrawn \\
+C\&S\_STRICT ($\alpha{=}0.5$, 25 it.) & $0.598608\pm0.004281$ & fails gate \\
+Permuted-label control & $0.662439\pm0.014961$ & mis-spec.\ null \\
+Learning-curve asserts A/B & failed 9/10 runs & not evaluable \\
+Temporal split test Spearman & $0.1221$ vs bar $0.6571$ & FAIL \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:negative} collects the negative results. The permuted-label
+control lands far from $0.5$, indicating a mis-specified null rather than
+hidden signal; the learning-curve assertion failed in 9/10 runs and training
+was stopped before any run; and the temporal-split variant of the model
+reaches only $0.1221$ test Spearman against a $0.6571$ bar.
+
+\begin{table}[!t]
+\caption{Task D per-seed paired deltas ($\mathrm{CANDIDATE} =
+\mathrm{RANK\_AVG}(\mathrm{HR}, \mathrm{LP\_clean})$);
+$\mathrm{C}-\mathrm{R\_AVG(R,L)}$ compares against secondary comparator
+$\mathrm{RANK\_AVG}(\mathrm{RIDGE}, \mathrm{LP\_clean})$.}
+\label{tab:taskd}
+\centering\small
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Seed & C$-$LP\_clean & C$-$HR & C$-$R\_AVG(R,L) & PERM\_ALL \\
+\midrule
+2001 & 0.060650 & 0.048452 & 0.030911 & 0.505358 \\
+2002 & 0.064259 & 0.052039 & 0.027404 & 0.512437 \\
+2003 & 0.063598 & 0.052104 & 0.034233 & 0.517253 \\
+2004 & 0.065154 & 0.034580 & 0.033545 & 0.560368 \\
+2005 & 0.075071 & 0.039053 & 0.028389 & 0.489114 \\
+mean & $+0.065746$ & $+0.045246$ & $+0.030896$ & $0.516906$ \\
+std & $0.005480$ & $0.007993$ & $0.003026$ & $0.026527$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Task~D gates the rank-fusion candidate
+$\mathrm{CANDIDATE} = \mathrm{RANK\_AVG}(\mathrm{HR}, \mathrm{LP\_clean})$
+against its ingredients and the secondary comparator
+$\mathrm{RANK\_AVG}(\mathrm{RIDGE}, \mathrm{LP\_clean})$ with threshold
+$\max(0.02, 2\cdot\mathrm{sd})=0.02$ (Table~\ref{tab:taskd}). The primary gate
+passes on every seed ($+0.065746$ vs.\ $\mathrm{LP\_clean}$); both secondaries
+pass ($+0.045246$ vs.\ $\mathrm{HR}$ and $+0.030896$ vs.\
+$\mathrm{RANK\_AVG}(\mathrm{RIDGE}, \mathrm{LP\_clean})$); the permuted-label
+null stays inside the $0.45$--$0.55$ band except seed 2004 ($0.560368$), which
+is disclosed.
+
+\begin{table}[!t]
+\caption{Task D post-hoc fusion comparison (5 seeds, descriptive).}
+\label{tab:posthoc}
+\centering\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Method & Mean & Std & CAND.$-$method \\
+\midrule
+CAND.\ $=$ R\_AVG(HR, LP\_clean) & 0.681459 & 0.010294 & $+0.000000$ \\
+NONZERO\_NBR & 0.632159 & 0.008801 & $+0.049301\pm0.005177$ \\
+R\_AVG(HR, NONZERO\_NBR) & 0.682398 & 0.008153 & $-0.000939\pm0.004553$ \\
+R\_AVG(HR, BINARISED\_LP) & 0.692395 & 0.011203 & $-0.010936\pm0.001219$ \\
+R\_AVG(HR, DEGREE) & 0.614218 & 0.007836 & $+0.067241\pm0.011150$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Post-hoc fusion exploration (Table~\ref{tab:posthoc}) shows the supported
+claim is narrower than ``the model wins'': HR combined with a locality signal
+beats either ingredient alone, but alternative fusions match or exceed the
+candidate, and HR--LP\_clean correlation is only
+$0.008021\pm0.007011$ overall ($-0.179661\pm0.022889$ on positives), so the
+earlier ``complementary signal'' interpretation was retracted.
+
+\begin{table}[!t]
+\caption{Proof module on \texttt{demo/sample-lock.json}: explainability and
+npm audit comparison.}
+\label{tab:proof}
+\centering\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Quantity & Value \\
+\midrule
+Verified paths (pass / total) & 34 / 34 (0 failures) \\
+Flagged records / distinct packages & 34 / 33 \\
+npm audit, pre-reg.\ \texttt{VC\_ITEMS} (both / VC / npm) & 24 / 1 / 6 \\
+npm audit, post-hoc \texttt{VC\_FLAGGED} (both / VC / npm) & 28 / 5 / 2 \\
+UNEXPLAINED comparison items & 1 \\
+Offline vs online agreement (live OSV) & 156/168 $= 0.928571$ \\
+CLI flagged-set completeness & 0 omitted, 0 extra \\
+Score coverage of UNRESOLVED records & 25 rec.\ / 24 pkgs, 0 frozen \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The proof module grounds every flag in a verified dependency path on
+\texttt{demo/sample-lock.json} (Table~\ref{tab:proof}): all 34 printed paths
+verify, the flagged set is exactly reproducible from the CLI, and
+offline/online agreement with live OSV data is 156/168 ($0.928571$). Against
+\texttt{npm audit} on this single lockfile, the pre-registered \texttt{VC\_ITEMS}
+unit yields 24 items found by both tools, 1 by VulnChain only, and 6 by
+\texttt{npm audit} only (with a single comparison item left unexplained); in the
+post-hoc \texttt{VC\_FLAGGED} unit (33 distinct pids vs.\ 30
+\texttt{NPM\_ITEMS}), 28 are found by both tools, 5 by VulnChain only, and 2 by
+\texttt{npm audit} only (neither carrying a vulnerable descendant in
+\texttt{ADV\_OFF}).
+
+\subsection{In-Repo Triage, Remediation Leverage, and Multi-Lockfile Verification}
+\begin{table*}[!t]
+\caption{In-repo triage, remediation leverage, and multi-lockfile verification
+(Milestone~2 benchmark across 12{,}405 packages, 883 CVE nodes, 1{,}211 direct
+deps / 541 production-only direct deps, and 5 lockfiles).}
+\label{tab:triage}
+\centering\small
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Component / Scope & Setting / Strategy & Primary Result & Baseline / Comparator & Notes / Caveats \\
+\midrule
+Part~A: Prod.\ direct (541) & \texttt{vulnchain\_vpss}, $K{=}10$ & 33.38\% pairs / 50.00\% pkgs & \texttt{flat\_cvss}: 2.84\% / 8.36\% & 32.00\% vs.\ 20.00\% hi-exp.\ CVEs \\
+Part~A: Prod.\ direct (541) & \texttt{vulnchain\_blast\_greedy}, $K{=}10$ & 35.30\% pairs / 49.04\% pkgs & \texttt{out\_degree}: 16.40\% / 40.51\% & Pair-greedy separable across roots \\
+Part~A: Prod.\ direct (541) & \texttt{vulnchain\_blast\_greedy\_cve}, $K{=}50$ & 92.00\% hi-exp.\ CVEs (23/25) & \texttt{flat\_cvss}: 56.00\% (14/25) & Submodular; 69.61\% vuln.\ pkgs \\
+Part~A: All direct (1{,}211) & \texttt{vulnchain\_vpss}, $K{=}10$ / $K{=}20$ & 10.13\% / 18.60\% pairs & \texttt{flat\_cvss}: 0.86\% / 1.34\% & Obs.\ $\Delta$: $+9.27$ / $+17.27$~pp \\
+Part~A: All direct (1{,}211) & \texttt{vulnchain\_blast\_greedy}, $K{=}10$ / $K{=}20$ & 14.39\% / 24.34\% pairs & \texttt{flat\_cvss}: 0.86\% / 1.34\% & Obs.\ $\Delta$: $+13.53$ / $+23.00$~pp \\
+Part~A: Bootstrap (1{,}000 it.) & \texttt{vpss} vs.\ \texttt{flat\_cvss}, $K{=}10$ (pairs / pkgs) & $+15.02$ / $+38.47$~pp & CI $[11.44, 18.11]$ / $[31.25, 44.25]$ & Resampled w/ repl.\ + dedup. \\
+Part~A: Bootstrap (1{,}000 it.) & \texttt{blast\_greedy} vs.\ \texttt{flat\_cvss}, $K{=}10$ & $+19.26$ / $+39.73$~pp & CI $[16.56, 21.78]$ / $[33.76, 44.68]$ & Full-sample obs.\ $\Delta$: $+13.53$ / $+33.52$~pp \\
+\midrule
+Part~B: Alert fatigue & \texttt{CVSS >= 7.0} (680 flagged pkgs) & 50 prod.+hi-exp.\ (7.35\%) & 78.68\% low-EPSS; 42.79\% dev-only & 92.65\% alert-volume reduction \\
+Part~B: KEV capture ($n{=}3$) & \texttt{pure\_epss} vs.\ \texttt{epss\_exp.\_closure} & ROC 1.00 / 0.99; R@50 1.00 / 1.00 & \texttt{flat\_cvss}: ROC 0.48, R@100 0.00 & \texttt{vpss\_closure} ROC 0.89; \texttt{in\_kev} held out \\
+\midrule
+Part~C: Multi-lockfile proof & 4 vulnerable lockfiles ($34{+}2{+}13{+}9$) & 58 / 58 paths pass (0 fail) & \texttt{npm audit}: $29{+}3{+}16{+}12$ & Offline \texttt{-{}-offline} vs.\ live npm \\
+Part~C: Coverage gap & \texttt{webapp/frontend/package-lock.json} & 0 / 0 paths (68/110 not-chk.) & Live \texttt{npm audit}: 3 alerts & Excluded from \texttt{paths\_fail==0} count \\
+Part~C: Latency (5 lockfiles) & In-process stage medians (inf.) & 338.9--430.4~ms (inf.\ 64.5--80.0) & Subprocess cold 5.87--7.80~s & \texttt{webapp/frontend}: 328.2~ms total \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+We evaluate remediation leverage, alert triage, and multi-lockfile verification
+fully in-repo across the 51-repository graph and five repository lockfiles
+(Table~\ref{tab:triage}). In Part~A, prioritizing direct dependencies by
+propagated blast radius outperforms flat CVSS ranking on both the 541
+production-only direct dependencies (2{,}609 exposure pairs, 622 vulnerable
+packages, 25 high-exploitability CVEs) and all 1{,}211 direct dependencies
+(8{,}595 pairs, 877 vulnerable packages, 26 high-exploitability CVEs). At
+$K{=}10$ production dependencies, \texttt{vulnchain\_vpss} and
+\texttt{vulnchain\_blast\_greedy} eliminate 33.38\% and 35.30\% of exposure
+pairs and cover 50.00\% and 49.04\% of vulnerable packages, versus 2.84\% and
+8.36\% for \texttt{flat\_cvss} (and 16.40\% / 40.51\% for \texttt{out\_degree}).
+At $K{=}50$ production dependencies, submodular
+\texttt{vulnchain\_blast\_greedy\_cve} covers 92.00\% (23/25) of
+high-exploitability CVEs versus 56.00\% (14/25) for \texttt{flat\_cvss} (and
+84.62\% vs.\ 57.69\% over all 1{,}211 direct dependencies). Across all 1{,}211
+direct dependencies, exact observed full-sample deltas over \texttt{flat\_cvss}
+are $+9.27$~pp pairs / $+29.53$~pp vulnerable packages at $K{=}10$
+($+17.27$ / $+37.97$~pp at $K{=}20$) for \texttt{vulnchain\_vpss}, and
+$+13.53$ / $+33.52$~pp at $K{=}10$ ($+23.00$ / $+38.20$~pp at $K{=}20$) for
+\texttt{vulnchain\_blast\_greedy}; accompanying 1{,}000-iteration bootstrap
+95\% CIs (resampling direct dependencies with replacement and deduplicating
+each draw, which reduces per-draw denominators and shifts bootstrap delta means
+upward relative to full-sample differences) yield $+15.02$~pp
+$[11.44, 18.11]$ and $+38.47$~pp $[31.25, 44.25]$ for \texttt{vulnchain\_vpss}
+at $K{=}10$ ($+24.58$ $[20.31, 28.80]$ and $+39.02$ $[30.74, 46.39]$ at
+$K{=}20$), and $+19.26$~pp $[16.56, 21.78]$ and $+39.73$~pp $[33.76, 44.68]$
+for \texttt{vulnchain\_blast\_greedy} at $K{=}10$ ($+30.99$ $[27.47, 34.29]$
+and $+39.35$ $[31.27, 46.63]$ at $K{=}20$). Note also that exposure pairs are
+keyed by direct root, so pair-greedy marginal selection is separable across
+roots, whereas \texttt{vulnchain\_blast\_greedy\_cve} is genuinely submodular.
+
+In Part~B, of 680 packages flagged High or Critical by $\mathrm{CVSS}\ge 7.0$,
+78.68\% (535) carry low exploitability ($\mathrm{EPSS}<0.05$, non-KEV) and
+42.79\% (291) are dev-only, leaving 50 (7.35\%) production, high-exploitability
+packages (92.65\% alert-volume reduction; 1 KEV package lies inside the 680
+High/Critical set and 0 are retained under the strict filter because two of the
+three KEV packages have $\mathrm{CVSS}=6.9<7.0$ and the third is dev-only).
+Evaluating non-circular CISA KEV capture across all 977 vulnerable packages
+(871 reachable CVEs, 67 EPSS-imputed as $\mathrm{CVSS}/100$, with
+\texttt{in\_kev} excluded from all ranker inputs), \texttt{flat\_cvss} obtains
+0.48 (0.4778) ROC-AUC, 0.00 (0.0048) PR-AUC, and 0.00 Recall@100, compared with
+1.00 (0.9973) / 0.56 (0.5556) / 1.00 Recall@10..100 for \texttt{pure\_epss},
+0.89 (0.8939) / 0.03 (0.0319) / 0.33 Recall@25..100 for \texttt{vpss\_closure},
+and 0.99 (0.9873) / 0.58 (0.5812) / 1.00 Recall@50,100 (0.67 at $K{=}10,25$) for
+\texttt{epss\_exposure\_closure}; because only $n{=}3$ KEV positive packages
+across 2 CVEs exist in the corpus, these KEV metrics are indicative rather than
+stable estimates. Finally, in Part~C, independent path verification confirms
+58/58 paths ($\texttt{paths\_fail}=0$, zero no-path packages) across the four
+vulnerable repository lockfiles (\texttt{demo/sample-lock.json} 34/34,
+\texttt{TrainModel/sample\_test\_lock.json} 2/2,
+\texttt{TrainModel/target\_package\_lock.json} 13/13, and
+\texttt{TrainModel/user\_package\_lock.json} 9/9); a fifth lockfile,
+\texttt{webapp/frontend/package-lock.json}, matched zero offline KB advisories
+(0/0 paths, 68/110 \texttt{not\_checked}, vs.\ 3 live \texttt{npm audit}
+alerts) and is reported transparently while excluded from the
+$\texttt{paths\_fail}=0$ verified count. Across the four vulnerable lockfiles,
+in-process stage medians sum to 338.9--430.4~ms (328.2~ms on
+\texttt{webapp/frontend}; GNN inference 64.5--80.0~ms, advisory lookup
+261.8--349.9~ms) compared with 5.87--7.80~s subprocess cold-start
+(5.94--7.25~s subprocess median).
+
+\section{Discussion}
+Three lessons generalize. First, weak supervision audits are not optional:
+two headline numbers (LP\_original, C\&S) looked strong and were invalid, and
+the honest gate margins are modest. Second, pre-registration disciplines
+interpretation --- the Task~D PASS supports only ``HR plus a locality signal
+beats either alone'', not GNN superiority, because the post-hoc fusions of
+Table~\ref{tab:posthoc} match the candidate. Third, negative controls must be
+designed, not narrated: the permuted-label control's distance from $0.5$
+exposed a mis-specified null, and the temporal-split failure bounds
+generalization claims. Limitations include the single ecosystem (npm), the
+constant reachability proxy of $1.0$, the hard-coded 2FA feature, the
+domain-shift caveat on the test repository, the small CISA KEV positive sample
+($n{=}3$ packages across $2$ CVEs; $67/871$ CVEs EPSS-imputed), and offline KB
+coverage gaps on unseen lockfiles such as
+\texttt{webapp/frontend/package-lock.json}.
+
+\section{Conclusion}
+VulnChain shows that a heterogeneous dependency graph with attention-based
+message passing, trained under depth-decayed weak labels, yields auditable
+package risk scores whose every headline claim is either gated, bounded, or
+withdrawn. The protocol --- mask the leak, recompute labels, pre-register the
+bar, report the failures --- is the transferable artifact; the margins are
+honest but small, and the negative results are as informative as the passes.
+
+\begin{thebibliography}{12}
+\bibitem{vpss} B.~Ruan, Z.~Lin, J.~Liu, C.~Zhang, K.~Ji, and Z.~Liang,
+``Propagation-Based Vulnerability Impact Assessment for Software Supply
+Chains,'' Proc.\ ACM/IEEE Joint Int.\ Conf.\ on Data Science and Software
+Engineering (ASE), 2025, pp.~65--77 (arXiv:2506.01342).
+\bibitem{han} X.~Wang, H.~Ji, C.~Shi, B.~Wang, P.~Cui, and P.~Yu,
+``Heterogeneous Graph Attention Network,'' Proc.\ Web Conf.\ (WWW), 2019.
+\bibitem{hgcl} M.~Chen, C.~Huang, L.~Xia, and W.~Wei, ``Heterogeneous Graph
+Contrastive Learning for Recommendation,'' Proc.\ Web Conf.\ (WWW), 2023.
+\bibitem{dysec} S.~T.~Mehedi, C.~Islam, G.~Ramachandran, and R.~Jurdak,
+``DySec: A Machine Learning-based Dynamic Analysis for Detecting Malicious
+Packages in PyPI Ecosystem,'' 2025 (arXiv:2503.00324).
+\bibitem{oscar} X.~Zheng, C.~Wei, and S.~Wang, ``Towards Robust Detection of
+Open Source Software Supply Chain Poisoning Attacks in Industry
+Environments'' (OSCAR), 2024 (arXiv:2409.09356).
+\bibitem{wen} X.-C.~Wen, Y.~Chen, C.~Gao, H.~Zhang, J.~M.~Zhang, and
+Q.~Liao, ``Vulnerability Detection with Graph Simplification and Enhanced
+Graph Representation Learning,'' 2022 (arXiv:2302.04675).
+\bibitem{stagedvulbert} Y.~Jiang, Y.~Zhang, X.~Su, C.~Treude, and T.~Wang,
+``StagedVulBERT: Multi-Granular Vulnerability Detection with a Novel
+Pre-trained Code Model,'' 2024 (arXiv:2410.05766).
+\bibitem{gatapg} M.~G.~Song, J.~Choi, and H.~K.~Kim, ``GAT-APG: Graph
+Attention Network-Based Attack Path Generation for Security Simulation,''
+IEEE Access, 2025, doi:10.1109/ACCESS.2025.3600669.
+\bibitem{malnpm} A.~Sejfia and M.~Schäfer, ``Practical Automated Detection of
+Malicious npm Packages,'' 2022 (arXiv:2202.13953).
+\bibitem{amalfi} A.~Sejfia and M.~Schäfer, ``Amalfi,'' Proc.\ Int.\ Conf.\ on
+Software Engineering (ICSE), 2022, pp.~1681--1692,
+doi:10.1145/3510003.3510104.
+\bibitem{sbert} N.~Reimers and I.~Gurevych, ``Sentence-BERT: Sentence
+Embeddings Using Siamese BERT-Networks,'' Proc.\ EMNLP, 2019
+(arXiv:1908.10084).
+\bibitem{mpnet} K.~Song, X.~Tan, T.~Qin, J.~Lu, and T.-Y.~Liu, ``MPNet,''
+Proc.\ NeurIPS, 2020 (arXiv:2004.09297).
+\end{thebibliography}
+
+\end{document}

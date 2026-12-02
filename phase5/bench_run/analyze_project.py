@@ -16,6 +16,7 @@ Usage:
 import os
 import sys
 import json
+import time
 import argparse
 import torch
 import numpy as np
@@ -99,7 +100,7 @@ def parse_package_lock(lock_path: str):
     return packages, edges_depends_on
 
 
-def build_analysis_tensors(packages: dict, edges_depends: list, cached_graph_path: str = None, offline: bool = False):
+def build_analysis_tensors(packages: dict, edges_depends: list, cached_graph_path: str = None, offline: bool = False, stats: dict = None):
     """
     Constructs normalized feature tensors and edge indices for VulnGAT inference.
     
@@ -108,6 +109,8 @@ def build_analysis_tensors(packages: dict, edges_depends: list, cached_graph_pat
     2. Live OSV API lookup for CVEs not in KB cache
     3. Returns vulnerability subtree info for post-hoc calibration
     """
+    if stats is None:
+        stats = {}
     if cached_graph_path is None:
         local_graph = os.path.join(os.path.abspath(os.path.dirname(__file__)), "vulnchain_graph.json")
         cached_graph_path = local_graph if os.path.exists(local_graph) else "vulnchain_graph.json"
@@ -120,6 +123,7 @@ def build_analysis_tensors(packages: dict, edges_depends: list, cached_graph_pat
     kb_authors = {}
     kb_has_vuln = {}
     kb_pkg_features = {}
+    kb_pkg_cves = {}
 
     if os.path.exists(cached_graph_path):
         with open(cached_graph_path, "r", encoding="utf-8") as f:
@@ -131,6 +135,9 @@ def build_analysis_tensors(packages: dict, edges_depends: list, cached_graph_pat
                 kb_authors[auth["id"]] = auth["features"]
             for edge in kb["edges"].get("hasVulnerability", []):
                 kb_has_vuln[edge["source"]] = edge["target"]
+                known = kb_pkg_cves.setdefault(edge["source"], [])
+                if edge["target"] not in known:
+                    known.append(edge["target"])
             for pkg in kb["nodes"].get("Package", []):
                 kb_pkg_features[pkg["id"]] = pkg["features"]
 
@@ -177,11 +184,14 @@ def build_analysis_tensors(packages: dict, edges_depends: list, cached_graph_pat
     cache_dirty = False
     unknown_pkgs = [pid for pid in packages if pid not in kb_has_vuln and pid not in kb_pkg_features]
     not_checked_pkgs = {}
+    cache_hits = 0
+    live_queries = 0
 
     # First check on-disk cache for unknown packages
     needs_network = []
     for pid in unknown_pkgs:
         if pid in osv_cache:
+            cache_hits += 1
             entry = osv_cache[pid]
             if entry and entry.get("cve_id"):
                 live_cve_lookups[pid] = {
@@ -191,12 +201,15 @@ def build_analysis_tensors(packages: dict, edges_depends: list, cached_graph_pat
         else:
             needs_network.append(pid)
 
+    LIVE_QUERY_CAP = 500
+    BATCH_SIZE = 100
+
     if offline:
         for pid in needs_network:
             not_checked_pkgs[pid] = "offline"
     elif needs_network:
-        # Packages past the 50-package cap
-        for pid in needs_network[50:]:
+        # Total unknown cap: 500 packages, i.e. at most 5 querybatch chunks.
+        for pid in needs_network[LIVE_QUERY_CAP:]:
             not_checked_pkgs[pid] = "cap"
 
         try:
@@ -206,44 +219,55 @@ def build_analysis_tensors(packages: dict, edges_depends: list, cached_graph_pat
             ctx.check_hostname = False
             ctx.verify_mode = ssl.CERT_NONE
             
-            # Batch check top packages via OSV API (limit to avoid slowdown)
-            check_limit = min(len(needs_network), 50)
+            check_limit = min(len(needs_network), LIVE_QUERY_CAP)
             consecutive_failures = 0
             breaker_tripped = False
-            for pid in needs_network[:check_limit]:
+            for chunk_start in range(0, check_limit, BATCH_SIZE):
+                chunk = needs_network[chunk_start:chunk_start + BATCH_SIZE]
                 if breaker_tripped:
-                    not_checked_pkgs[pid] = "breaker"
+                    for pid in chunk:
+                        not_checked_pkgs[pid] = "breaker"
                     continue
-                name = packages[pid]["name"]
-                version = packages[pid]["version"]
+                queries = [
+                    {
+                        "version": packages[pid]["version"],
+                        "package": {"name": packages[pid]["name"], "ecosystem": "npm"},
+                    }
+                    for pid in chunk
+                ]
                 try:
-                    body = json.dumps({"version": version, "package": {"name": name, "ecosystem": "npm"}}).encode("utf-8")
-                    req = urllib.request.Request("https://api.osv.dev/v1/query", data=body,
+                    body = json.dumps({"queries": queries}).encode("utf-8")
+                    req = urllib.request.Request("https://api.osv.dev/v1/querybatch", data=body,
                                                 headers={"Content-Type": "application/json", "User-Agent": "VulnGAT/1.0"})
-                    with urllib.request.urlopen(req, timeout=3, context=ctx) as resp:
+                    with urllib.request.urlopen(req, timeout=5, context=ctx) as resp:
                         result = json.loads(resp.read().decode("utf-8"))
-                        vulns = result.get("vulns", [])
-                        consecutive_failures = 0
+                    results = result.get("results", [])
+                    consecutive_failures = 0
+                    live_queries += len(chunk)
+                    for offset, pid in enumerate(chunk):
+                        if offset >= len(results):
+                            not_checked_pkgs[pid] = "error"
+                            continue
+                        vulns = results[offset].get("vulns", [])
                         best_ghsa = None
                         best_cvss = 0.0
-                        if vulns:
-                            # Take highest severity CVE
-                            for v in vulns:
-                                vid = v.get("id", "")
-                                severity = v.get("database_specific", {}).get("severity", "")
-                                cvss_val = 5.0  # default moderate
-                                if severity == "CRITICAL":
-                                    cvss_val = 9.5
-                                elif severity == "HIGH":
-                                    cvss_val = 7.5
-                                elif severity == "MODERATE" or severity == "MEDIUM":
-                                    cvss_val = 5.0
-                                elif severity == "LOW":
-                                    cvss_val = 2.5
-                                if cvss_val > best_cvss:
-                                    best_cvss = cvss_val
-                                    best_ghsa = vid
-                            
+                        # Take highest severity advisory for this package
+                        for v in vulns:
+                            vid = v.get("id", "")
+                            severity = v.get("database_specific", {}).get("severity", "")
+                            cvss_val = 5.0  # default moderate
+                            if severity == "CRITICAL":
+                                cvss_val = 9.5
+                            elif severity == "HIGH":
+                                cvss_val = 7.5
+                            elif severity == "MODERATE" or severity == "MEDIUM":
+                                cvss_val = 5.0
+                            elif severity == "LOW":
+                                cvss_val = 2.5
+                            if cvss_val > best_cvss:
+                                best_cvss = cvss_val
+                                best_ghsa = vid
+
                         if best_ghsa:
                             lookup_val = {"cve_id": best_ghsa, "cvss": best_cvss}
                             live_cve_lookups[pid] = lookup_val
@@ -253,7 +277,8 @@ def build_analysis_tensors(packages: dict, edges_depends: list, cached_graph_pat
                         cache_dirty = True
                 except Exception:
                     consecutive_failures += 1
-                    not_checked_pkgs[pid] = "breaker"
+                    for pid in chunk:
+                        not_checked_pkgs[pid] = "error"
                     if consecutive_failures >= 3:
                         breaker_tripped = True
                         print("[WARN] OSV unreachable (3 consecutive failures); skipping remaining live lookups.")
@@ -375,10 +400,25 @@ def build_analysis_tensors(packages: dict, edges_depends: list, cached_graph_pat
                     visited.add(parent)
                     bfs_queue.append(parent)
 
+    stats["kb_hits"] = len(packages) - len(unknown_pkgs)
+    stats["cache_hits"] = cache_hits
+    stats["live_queries"] = live_queries
+    stats["not_checked"] = len(not_checked_pkgs)
+    pkg_cves = {pid: list(cves) for pid, cves in kb_pkg_cves.items()}
+    for pid, lookup in live_cve_lookups.items():
+        if lookup.get("cve_id"):
+            known = pkg_cves.setdefault(pid, [])
+            if lookup["cve_id"] not in known:
+                known.append(lookup["cve_id"])
+    stats["pkg_cves"] = pkg_cves
+
     return x_dict, edge_index_dict, pkg_list, all_has_vuln, has_vuln_subtree, not_checked_pkgs
 
 
 def analyze_lockfile(lock_path: str, model_path: str = None, output_json: str = None, offline: bool = False):
+    t_start = time.perf_counter()
+    t_stage = time.perf_counter()
+
     if model_path is None:
         local_model = os.path.join(os.path.abspath(os.path.dirname(__file__)), "models", "vulngat_trained.pt")
         model_path = local_model if os.path.exists(local_model) else "models/vulngat_trained.pt"
@@ -394,6 +434,12 @@ def analyze_lockfile(lock_path: str, model_path: str = None, output_json: str = 
 
     # 1. Parse lockfile
     packages, edges_depends = parse_package_lock(lock_path)
+    parse_ms = (time.perf_counter() - t_stage) * 1000
+    try:
+        with open(lock_path, encoding="utf-8") as f:
+            lockfile_version = json.load(f).get("lockfileVersion", "unknown")
+    except Exception:
+        lockfile_version = "unknown"
     print(f"Parsed {len(packages):,} unique packages and {len(edges_depends):,} dependency relations.")
 
     if len(packages) == 0:
@@ -401,9 +447,37 @@ def analyze_lockfile(lock_path: str, model_path: str = None, output_json: str = 
         return
 
     # 2. Build Tensors (with BFS depth + live CVE lookups)
-    x_dict, edge_index_dict, pkg_list, all_has_vuln, has_vuln_subtree, not_checked_pkgs = build_analysis_tensors(packages, edges_depends, offline=offline)
+    t_stage = time.perf_counter()
+    stats = {}
+    x_dict, edge_index_dict, pkg_list, all_has_vuln, has_vuln_subtree, not_checked_pkgs = build_analysis_tensors(
+        packages, edges_depends, offline=offline, stats=stats
+    )
+    advisories_ms = (time.perf_counter() - t_stage) * 1000
+
+    # 2b. Load EPSS / CISA KEV enrichment (authoritative 51-repo snapshot)
+    epss_data = {}
+    epss_path = os.path.join(os.path.abspath(os.path.dirname(__file__)), "..", "epss_data_51repo.json")
+    if os.path.exists(epss_path):
+        try:
+            with open(epss_path, encoding="utf-8") as f:
+                epss_data = json.load(f)
+        except Exception:
+            epss_data = {}
+    epss_by_cve = {}
+    for entry in epss_data.values():
+        if isinstance(entry, dict) and entry.get("cve_id"):
+            epss_by_cve[entry["cve_id"]] = entry
+    pkg_cve_map = stats.get("pkg_cves", {})
+
+    def _epss_for(vuln_id):
+        if not vuln_id:
+            return None
+        if vuln_id in epss_data:
+            return epss_data[vuln_id]
+        return epss_by_cve.get(vuln_id)
 
     # 3. Load Trained VulnGAT
+    t_stage = time.perf_counter()
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = VulnGAT()
     model.load_state_dict(torch.load(model_path, map_location="cpu"))
@@ -438,11 +512,29 @@ def analyze_lockfile(lock_path: str, model_path: str = None, output_json: str = 
             risk_scores[idx] = min(risk_scores[idx], 0.08)
         cap_applied_dict[pkg_id] = bool(applied)
 
+    inference_ms = (time.perf_counter() - t_stage) * 1000
+
     # 6. Format & Sort Results
     results = []
     for idx, pkg_id in enumerate(pkg_list):
         cve = all_has_vuln.get(pkg_id, None)
         dependents_count = sum(1 for e in edges_depends if e["target"] == pkg_id)
+
+        pkg_cves = list(pkg_cve_map.get(pkg_id, []))
+        if cve and cve not in pkg_cves:
+            pkg_cves.append(cve)
+        epss_values = []
+        kev_hit = False
+        for vuln_id in pkg_cves:
+            entry = _epss_for(vuln_id)
+            if isinstance(entry, dict):
+                score = entry.get("epss_score")
+                if isinstance(score, (int, float)):
+                    epss_values.append(float(score))
+                if entry.get("in_cisa_kev"):
+                    kev_hit = True
+        max_epss = max(epss_values) if epss_values else None
+
         results.append({
             "package": pkg_id,
             "name": packages[pkg_id]["name"],
@@ -455,7 +547,9 @@ def analyze_lockfile(lock_path: str, model_path: str = None, output_json: str = 
             "has_vuln_descendant": has_vuln_descendant_dict[pkg_id],
             "dependents_count": dependents_count,
             "not_checked": bool(pkg_id in not_checked_pkgs),
-            "not_checked_reason": not_checked_pkgs.get(pkg_id, None)
+            "not_checked_reason": not_checked_pkgs.get(pkg_id, None),
+            "max_epss": max_epss,
+            "in_kev": bool(kev_hit)
         })
 
     results.sort(key=lambda r: r["risk_score"], reverse=True)
@@ -470,6 +564,7 @@ def analyze_lockfile(lock_path: str, model_path: str = None, output_json: str = 
     no_known_risk_count = sum(1 for r in results if r["risk_score"] < 0.08 and not r["not_checked"])
 
     # 7. Build Full Graph Topology Payload for Interactive Visualizer
+    t_stage = time.perf_counter()
     graph_nodes = []
     graph_edges = []
     added_cves = set()
@@ -517,7 +612,10 @@ def analyze_lockfile(lock_path: str, model_path: str = None, output_json: str = 
                 "type": "dependsOn"
             })
 
+    graph_ms = (time.perf_counter() - t_stage) * 1000
+
     # 8. Compute Upstream Blast Radius & Attack Propagation Chains
+    t_stage = time.perf_counter()
     from collections import defaultdict, deque
     parents_of = defaultdict(set)
     for e in edges_depends:
@@ -548,6 +646,7 @@ def analyze_lockfile(lock_path: str, model_path: str = None, output_json: str = 
                     "sink": sink_pkg,
                     "cve": r["cve"],
                     "hops": len(full_chain) - 1,
+                    "is_self_vuln": (len(full_chain) - 1) == 0,
                     "chain": full_chain,
                     "root_risk": float(root_score),
                     "sink_risk": float(r["risk_score"]),
@@ -557,6 +656,8 @@ def analyze_lockfile(lock_path: str, model_path: str = None, output_json: str = 
             for parent in parents_of.get(curr_node, set()):
                 if parent not in curr_path and len(curr_path) < 5:
                     path_queue.append(curr_path + [parent])
+
+    paths_ms = (time.perf_counter() - t_stage) * 1000
 
     # 9. Live Per-Input Edge Masking Audit (Model vs BFS vs Label-Prop on THIS project)
     project_audit_rows = []
@@ -568,9 +669,6 @@ def analyze_lockfile(lock_path: str, model_path: str = None, output_json: str = 
         masked_edge_index_dict = {k: v.clone() for k, v in edge_index_dict.items()}
         masked_edge_index_dict[("Package", "hasVulnerability", "CVE")] = empty_vuln_edge
 
-        with torch.no_grad():
-            masked_model_scores = model(x_dict, masked_edge_index_dict).cpu().numpy()
-
         # BFS on masked project graph (since direct CVE is masked, BFS term for own CVE is 0)
         # Transitive BFS term survives via dependsOn
         for vuln_pkg in vuln_pkgs_in_project[:8]:
@@ -579,6 +677,13 @@ def analyze_lockfile(lock_path: str, model_path: str = None, output_json: str = 
                 continue
 
             orig_score = next((x["risk_score"] for x in results if x["package"] == vuln_pkg), 0.0)
+
+            # Mask the node's own CVE-history flag (dim 6) as well as its edges:
+            # without this the masked score is recovered straight from the feature.
+            masked_x_dict = {k: v.clone() for k, v in x_dict.items()}
+            masked_x_dict["Package"][idx, 6] = 0.0
+            with torch.no_grad():
+                masked_model_scores = model(masked_x_dict, masked_edge_index_dict).cpu().numpy()
             masked_gnn_score = float(masked_model_scores[idx])
             
             # BFS on masked: own CVE gone -> score drops to transitive only
@@ -587,8 +692,8 @@ def analyze_lockfile(lock_path: str, model_path: str = None, output_json: str = 
             neighbor_scores = [next((x["risk_score"] for x in results if x["package"] == n), 0.08) for n in neighbor_pkgs]
             lp_score = float(np.mean(neighbor_scores)) if neighbor_scores else 0.08
 
-            # Feature shuffle on masked
-            shuffled_x_dict = {k: v.clone() for k, v in x_dict.items()}
+            # Feature shuffle on masked (dim 6 already zeroed on this node)
+            shuffled_x_dict = {k: v.clone() for k, v in masked_x_dict.items()}
             if shuffled_x_dict["CVE"].size(0) > 1:
                 perm = torch.randperm(shuffled_x_dict["CVE"].size(0))
                 shuffled_x_dict["CVE"][:, 1:] = shuffled_x_dict["CVE"][perm, 1:]
@@ -596,18 +701,21 @@ def analyze_lockfile(lock_path: str, model_path: str = None, output_json: str = 
                 feat_shuf_scores = model(shuffled_x_dict, masked_edge_index_dict).cpu().numpy()
             shuf_score = float(feat_shuf_scores[idx])
 
+            bfs_floor = 0.08 if vuln_pkg in direct_pkg_set else 0.04
+
             project_audit_rows.append({
                 "package": vuln_pkg,
                 "cve": all_has_vuln.get(vuln_pkg, "CVE"),
                 "unmasked_model_score": float(orig_score),
                 "masked_model_score": float(masked_gnn_score),
-                "masked_bfs_floor": 0.08 if vuln_pkg in direct_pkg_set else 0.04,
+                "masked_bfs_floor": bfs_floor,
                 "label_prop_score": float(lp_score),
                 "feature_shuffle_score": float(shuf_score),
-                "model_vs_bfs_gain": f"+{(masked_gnn_score - 0.08)*100:.1f}%" if masked_gnn_score > 0.08 else "+0.0%",
+                "model_vs_bfs_gain": f"+{(masked_gnn_score - bfs_floor)*100:.1f}%",
             })
 
     # 10. Remediation Simulation (ROI on patching each top vulnerability)
+    t_stage = time.perf_counter()
     remediations = []
     total_tree_risk = sum(r["risk_score"] for r in results)
 
@@ -627,6 +735,49 @@ def analyze_lockfile(lock_path: str, model_path: str = None, output_json: str = 
             "simulated_risk_reduction_pct": round(min(pct_reduction, 95.0), 1)
         })
 
+    rem_ms = (time.perf_counter() - t_stage) * 1000
+    synthesis_ms = paths_ms + rem_ms
+
+    cap_nodes = sum(1 for v in cap_applied_dict.values() if v)
+    pipeline_stages = [
+        {
+            "id": "parse",
+            "label": "Lockfile Parse",
+            "duration_ms": round(parse_ms, 2),
+            "detail": f"{len(packages)} packages, {len(edges_depends)} dependency edges (lockfile v{lockfile_version})",
+        },
+        {
+            "id": "advisories",
+            "label": "Advisory & EPSS Enrichment",
+            "duration_ms": round(advisories_ms, 2),
+            "detail": (
+                f"{stats.get('kb_hits', 0)} KB hits, {stats.get('cache_hits', 0)} cache hits, "
+                f"{stats.get('live_queries', 0)} live OSV queries, {not_checked_count} not checked"
+            ),
+        },
+        {
+            "id": "graph",
+            "label": "Heterogeneous Graph Construction",
+            "duration_ms": round(graph_ms, 2),
+            "detail": (
+                f"{x_dict['Package'].size(0)} Package, {x_dict['CVE'].size(0)} CVE, "
+                f"{x_dict['Author'].size(0)} Author nodes"
+            ),
+        },
+        {
+            "id": "inference",
+            "label": "VulnGAT-HR Scoring & Calibration",
+            "duration_ms": round(inference_ms, 2),
+            "detail": f"{cap_nodes} clean nodes capped at 0.08",
+        },
+        {
+            "id": "synthesis",
+            "label": "Attack-Path & Remediation Synthesis",
+            "duration_ms": round(synthesis_ms, 2),
+            "detail": f"{len(attack_paths)} paths, {len(remediations)} remediation targets",
+        },
+    ]
+
     # 11. Optional JSON Output
     if output_json:
         summary_payload = {
@@ -636,6 +787,11 @@ def analyze_lockfile(lock_path: str, model_path: str = None, output_json: str = 
             "no_known_risk": no_known_risk_count,
             "safe": no_known_risk_count,
             "not_checked": not_checked_count,
+            "kev_count": sum(1 for r in results if r.get("in_kev")),
+            "high_epss_count": sum(
+                1 for r in results
+                if r.get("max_epss") is not None and r["max_epss"] >= 0.10
+            ),
         }
         if not_checked_count > 0:
             summary_payload["not_checked_reasons"] = dict(reason_counts)
@@ -652,9 +808,10 @@ def analyze_lockfile(lock_path: str, model_path: str = None, output_json: str = 
                 "attack_paths": attack_paths,
                 "project_audit": {
                     "audit_rows": project_audit_rows,
-                    "summary_claim": "VulnGAT maintains higher risk signal on masked nodes via dependency message-passing, surpassing naive BFS traversal."
+                    "summary_claim": "Per-package edge-masking diagnostic comparing unmasked VulnGAT-HR scores against masked inference (with CVE-history dim 6 cleared), a static BFS floor, and neighbor label propagation."
                 },
-                "remediations": remediations
+                "remediations": remediations,
+                "pipeline_stages": pipeline_stages
             }, f, indent=2)
         print(f"\n[OK] Full analysis results exported to: {output_json}")
 

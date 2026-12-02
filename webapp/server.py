@@ -32,6 +32,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 BENCH_RUN = PROJECT_ROOT / "phase5" / "bench_run"
 ANALYZE_PY = BENCH_RUN / "analyze_project.py"
 FRONTEND_DIST = Path(__file__).resolve().parent / "frontend" / "dist"
+DEMO_LOCK = PROJECT_ROOT / "demo" / "sample-lock.json"
 
 # analyze_project.py performs live OSV lookups + GNN inference; on this machine torch
 # is CPU-only (~60s for 132 packages). 120s matches the proven timeout in
@@ -151,6 +152,41 @@ async def analyze(file: UploadFile = File(...)):
     }
 
 
+@app.get("/api/health")
+async def health():
+    return {
+        "status": "ok",
+        "model": "VulnGAT-HR",
+        "offline_mode": os.environ.get("VULNCHAIN_OFFLINE") == "1",
+        "demo_available": DEMO_LOCK.is_file(),
+    }
+
+
+@app.post("/api/analyze/demo")
+async def analyze_demo():
+    if not DEMO_LOCK.is_file():
+        # Returned directly (not via HTTPException) so the SPA 404 fallback
+        # cannot swallow it into index.html.
+        return JSONResponse(
+            status_code=404,
+            content={"detail": "Demo lockfile not found at demo/sample-lock.json."},
+        )
+
+    tmp_dir = Path(tempfile.mkdtemp(prefix="vulnchain_demo_"))
+    out_path = tmp_dir / "report.json"
+    try:
+        report = await _run_analyzer(DEMO_LOCK, out_path)
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    return {
+        "request_id": uuid.uuid4().hex[:12],
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "filename": "sample-lock.json",
+        **report,
+    }
+
+
 # --- Static frontend (production build) ---------------------------------------
 
 if FRONTEND_DIST.is_dir():
@@ -162,6 +198,9 @@ if FRONTEND_DIST.is_dir():
 
     @app.exception_handler(404)
     async def spa_fallback(request, exc):
+        if request.url.path.startswith("/api/"):
+            detail = getattr(exc, "detail", "Not found")
+            return JSONResponse(status_code=404, content={"detail": detail})
         # SPA fallback so a refresh on a client route still serves the app.
         return FileResponse(FRONTEND_DIST / "index.html")
 
